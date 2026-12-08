@@ -260,6 +260,18 @@ input[type=text] {
 .guide span b { color: var(--brand); }
 .guide .gn { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: var(--brand-ink); font: 800 15px var(--font-display); }
 /* convocazione: ogni giocatore della rosa in campo, in panchina o in tribuna */
+.cvstick { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 3; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 12px; background: var(--board); box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+.cvstick .cvhead { position: static; padding: 0; }
+.cvstick .chip:not([aria-pressed=true]) { color: var(--ink); }
+.chip.tagf { min-height: 34px; padding: 0 12px; font-size: 14px; }
+.chip.tagf small { margin-left: 6px; font-weight: 800; opacity: .7; }
+.tgs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.tg { font-style: normal; font-size: 11.5px; font-weight: 700; line-height: 1.5; padding: 0 7px; border-radius: 999px; background: var(--soft); color: var(--muted); border: 1px solid var(--line); }
+.seg.mini { padding: 3px; gap: 3px; border-radius: 10px; flex: none; }
+.seg.mini button { min-height: 34px; padding: 0 10px; font-size: 13px; }
+.pickbar { display: flex; justify-content: flex-end; }
+.pedit { display: flex; flex-direction: column; gap: 10px; padding: 12px; margin: 6px 0; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); }
+.pedit h4 { margin: 0; font: 600 13px/1.2 var(--font-body); color: var(--muted); }
 .cvhead { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px; border-radius: 12px; background: var(--board); color: var(--board-ink); text-align: center; }
 .cvhead b { display: block; font: 800 28px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .cvhead span { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--board-muted); }
@@ -471,7 +483,7 @@ textarea.field { padding: 10px 12px; min-height: 76px; font: 16px/1.35 var(--fon
 var KEY = "bordocampo-v1";
 // Dati di ogni mia squadra (rosa, società, ultima formazione, durata delle partite): con più squadre
 // (es. due campionati) quella in uso è in S.settings e le altre aspettano in S.teams.
-var TEAM_FIELDS = ["team", "roster", "conv", "lineupMod", "lineupSlots", "lineupBench", "side", "periods", "minutes"];
+var TEAM_FIELDS = ["team", "roster", "conv", "lineupMod", "lineupSlots", "lineupBench", "side", "periods", "minutes", "ptags"];
 // Quante squadre si possono seguire: per ora senza limite. Un'eventuale versione gratuita
 // con una sola squadra cambierà solo questo numero (vedi canAddTeam).
 var MAX_TEAMS = 0;
@@ -558,6 +570,8 @@ function setLang(l) { LANG = l === "en" ? "en" : "it"; LOC = LANG === "en" ? "en
 (function () {
   var used = S.history.length || S.match || S.settings.roster.length || S.settings.team;
   setLang(S.settings.lang || (used || /^it\b/i.test(navigator.language || "it") ? "it" : "en"));
+  // al primo avvio la lingua del telefono resta salvata: riaprendo l'app (con i dati già inseriti) non torna all'italiano
+  if (!S.settings.lang && !used) S.settings.lang = LANG;
 })();
 function L(it, en) { return LANG === "en" ? en : it; }
 function ord(n) { n = +n; var k = n % 100; return n + (k >= 11 && k <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"); }
@@ -773,7 +787,24 @@ var EN = {
   "Il link resta attivo per 12 ore dall’ultimo aggiornamento.": "The link stays active for 12 hours after the last update.",
   "Nessuna connessione: riprovo tra poco. La partita resta salvata sul telefono.": "No connection: retrying shortly. The match stays saved on the phone.",
   "Invio aggiornamento…": "Sending update…", "Maglia": "Shirt", "Tinta unita": "Plain", "Strisce": "Stripes", "Righe": "Hoops", "Metà": "Halves",
-  "Ultimi eventi": "Latest events", "Staff": "Staff", "Mister e dirigente": "Coach and team manager",
+  "Ultimi eventi": "Latest events",
+  "Ruoli": "Roles", "Ruoli dei giocatori": "Player roles", "Servono a filtrare la rosa nella convocazione e nella formazione.": "Use them to filter the squad in the call-up and the lineup.",
+  "Tocca <b>Giocatori</b> accanto a un ruolo per sceglierne tanti insieme, oppure apri un giocatore nella rosa. Un giocatore può avere più ruoli. Il nome di un ruolo si cambia scrivendoci sopra.":
+    "Tap <b>Players</b> next to a role to pick many at once, or open a player in the squad. A player can have more than one role. To rename a role, type over it.",
+  "Nome del ruolo": "Role name", "Elimina il ruolo": "Delete the role", "Nessun ruolo.": "No roles.", "Nuovo ruolo": "New role", "Es. Terzino, Ala, Punta": "e.g. Full-back, Winger, Striker",
+  "Rimetti i ruoli predefiniti": "Restore the default roles", "Tocca i giocatori a cui dare questo ruolo; toccali di nuovo per toglierlo.": "Tap the players to give this role to; tap again to remove it.",
+  "Ordine dei giocatori": "Player order", "N° maglia": "Shirt no.", "Tutti": "All", "Senza ruolo": "No role", "Tutta la rosa": "Whole squad", "Ruolo": "Role",
+  "Se vuoi, tocca prima un ruolo per vedere solo quei giocatori. Poi per ogni giocatore tocca <b>Campo</b> (titolare), <b>Panch.</b> (in panchina) o <b>Tribuna</b> (non convocato). I conteggi in alto restano sempre visibili.":
+    "If you like, first tap a role to see only those players. Then for each player tap <b>Pitch</b> (starter), <b>Bench</b> (substitute) or <b>Stands</b> (not called up). The counts at the top always stay visible.",
+  "Testi del foglio": "Sheet texts", "Titolo": "Title", "Scritta prima della categoria": "Text before the age group", "Vuota = nessuna scritta": "Empty = no text",
+  "Valgono per questa partita. Per tutte le partite: Home → Società.": "They apply to this match. For every match: Home → Club.",
+  "Titolo della convocazione": "Call-up title", "CONVOCAZIONE GARA UFFICIALE": "OFFICIAL MATCH CALL-UP", "Altro modulo, es. 4-1-4-1": "Other formation, e.g. 4-1-4-1", "Usa": "Use",
+  "Scrivi il modulo con i numeri dei reparti, es. 4-3-3 (da 3 a 10 giocatori di movimento)": "Type the formation as numbers per line, e.g. 4-3-3 (3 to 10 outfield players)",
+  "Tocca un giocatore per cambiare numero, nome o ruoli.": "Tap a player to change number, name or roles.", "Numero di maglia": "Shirt number", "Cognome e nome": "Surname and name",
+  "Scrivi cognome e nome": "Type surname and name", "C'è già un giocatore con questo nome": "There is already a player with this name", "Salvato": "Saved",
+  "Sostituire i dati attuali?": "Replace the current data?", "Sostituisci": "Replace", "Esporta prima": "Export first",
+  "Sostituisce la rosa attuale (prima ti chiede di esportarla)": "Replaces the current squad (it asks you to export it first)",
+  "Esiste già un ruolo con questo nome": "A role with this name already exists", "Ruolo eliminato": "Role deleted", "Staff": "Staff", "Mister e dirigente": "Coach and team manager",
   "Passatevi rosa, formazione o la partita in preparazione con un file su WhatsApp.": "Pass each other the squad, lineup or the match being prepared with a file on WhatsApp.",
   "Apri il file che ti hanno mandato": "Open the file you were sent", "Scegli WhatsApp e la persona: arriva un file da aprire con MisterBook.": "Choose WhatsApp and the person: they get a file to open with MisterBook.",
   "Il file contiene i nomi dei giocatori: mandalo solo allo staff della squadra.": "The file contains the players' names: send it to the team staff only.",
@@ -1083,21 +1114,23 @@ function cvSet(m, n, st) {
   rememberLineup(m, m.mySide);
   return true;
 }
-// Convocati in ordine: titolari nell'ordine dei ruoli, poi la panchina (o tutti in ordine alfabetico).
+// Convocati (campo + panchina) in ordine alfabetico; a scelta per numero di maglia o per ruolo.
+function convOrd(m) { var o = m.plan && m.plan.ord; return o === "num" || o === "ruolo" ? o : "az"; }
 function convocati(m) {
   var L = m.lineup;
   if (!L) return [];
-  var list = L.slots.filter(Boolean).concat(L.bench);
-  if (m.plan && m.plan.az) list = list.slice().sort(function (a, b) { return shirtOf(a).s.localeCompare(shirtOf(b).s, "it"); });
-  return list;
+  return sortP(L.slots.filter(Boolean).concat(L.bench), convOrd(m));
 }
 function convData(m) {
-  var c = conv(), pl = m.plan || {};
+  var c = conv(), pl = m.plan || {}, num = convOrd(m) === "num";
   return {
-    club: c.club, categoria: c.categoria, logo: c.logo || "", color: docColor(c, null), avversario: oppName(m), competizione: pl.comp || c.competizione,
+    // titolo, scritta prima della categoria e categoria: della partita, se cambiati, altrimenti della Società
+    titolo: pl.titolo || c.titolo || T("CONVOCAZIONE GARA UFFICIALE"),
+    etichetta: pl.etichetta != null ? pl.etichetta : c.etichetta != null ? c.etichetta : T("CATEGORIA"),
+    club: c.club, categoria: pl.categoria != null ? pl.categoria : c.categoria, logo: c.logo || "", color: docColor(c, null), avversario: oppName(m), competizione: pl.comp || c.competizione,
     data: pl.data, ritrovoOra: pl.ritrovoOra, ritrovoLuogo: pl.ritrovoLuogo, inizioOra: pl.inizioOra, impianto: pl.impianto,
     documenti: c.documenti, kit: c.kit, puntualita: c.puntualita, assenze: c.assenze, motto: c.motto,
-    sel: convocati(m).map(function (n) { return String(shirtOf(n).s || n).toUpperCase(); })
+    sel: convocati(m).map(function (n) { return (num && numOf(n) < 1e9 ? numOf(n) + " " : "") + String(shirtOf(n).s || n).toUpperCase(); })
   };
 }
 function fmtData(v) { var r = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return r ? r[3] + L(".", "/") + r[2] + L(".", "/") + r[1] : v || ""; }
@@ -1145,14 +1178,136 @@ function finishMatch() {
   liveSchedule();
 }
 
+/* ---------- ruoli dei giocatori (tag) e ordine degli elenchi ---------- */
+// I ruoli sono comuni a tutte le squadre (S.settings.roleTags); a quale giocatore vanno è della
+// squadra (S.settings.ptags: nome → id dei ruoli). Quelli predefiniti hanno il nome tradotto.
+var ROLE_DEF = [["gk", "Portiere"], ["def", "Difensore"], ["mid", "Centrocampista"], ["fwd", "Attaccante"]];
+function roleTags() {
+  if (!Array.isArray(S.settings.roleTags)) S.settings.roleTags = ROLE_DEF.map(function (r) { return { id: r[0], name: "" }; });
+  return S.settings.roleTags;
+}
+function tagName(t) {
+  if (t.name) return t.name;
+  var d = ROLE_DEF.filter(function (r) { return r[0] === t.id; })[0];
+  return d ? T(d[1]) : "?";
+}
+function tagById(id) { return roleTags().filter(function (t) { return t.id === id; })[0] || null; }
+function ptags() { if (!S.settings.ptags || typeof S.settings.ptags !== "object") S.settings.ptags = {}; return S.settings.ptags; }
+function tagsOf(n) { return (ptags()[n] || []).filter(function (id) { return !!tagById(id); }); }
+function setTags(n, ids) { var p = ptags(); if (ids.length) p[n] = ids; else delete p[n]; }
+function hasTag(n, id) { return id === "none" ? !tagsOf(n).length : tagsOf(n).indexOf(id) >= 0; }
+function toggleTag(n, id) { var t = tagsOf(n), i = t.indexOf(id); if (i >= 0) t.splice(i, 1); else t.push(id); setTags(n, t); }
+function tagBadges(n) {
+  var t = tagsOf(n);
+  return t.length ? '<span class="tgs">' + t.map(function (id) { return '<i class="tg">' + esc(tagName(tagById(id))) + "</i>"; }).join("") + "</span>" : "";
+}
+// Ruolo di un posto in campo (dal modulo) → ruolo predefinito con lo stesso nome.
+function slotTag(mod, i) { return { Portiere: "gk", Difensore: "def", Centrocampista: "mid", Attaccante: "fwd" }[roleOf(mod, i)] || ""; }
+// Ruoli per nome (file delle rose, staff): { "10 Rossi": ["Difensore"] } ⇄ id dei ruoli, creando quelli che mancano.
+function ruoliOf(list) {
+  var out = {};
+  list.forEach(function (n) { var t = tagsOf(n); if (t.length) out[n] = t.map(function (id) { return tagName(tagById(id)); }); });
+  return out;
+}
+function tagIdByName(name, create) {
+  var k = staffNorm(name), tags = roleTags();
+  for (var i = 0; i < tags.length; i++) if (staffNorm(tagName(tags[i])) === k) return tags[i].id;
+  for (var j = 0; j < ROLE_DEF.length; j++) if (staffNorm(ROLE_DEF[j][1]) === k && tagById(ROLE_DEF[j][0])) return ROLE_DEF[j][0];
+  if (!create || !k) return "";
+  var t = { id: "t" + uid(), name: String(name).slice(0, 30) };
+  tags.push(t);
+  return t.id;
+}
+function applyRuoli(map, onlyEmpty) {
+  if (!map || typeof map !== "object") return;
+  var by = {};
+  S.settings.roster.forEach(function (n) { by[staffNorm(n)] = n; });
+  Object.keys(map).slice(0, 300).forEach(function (n) {
+    var mine = by[staffNorm(n)], names = Array.isArray(map[n]) ? map[n].slice(0, 6) : [];
+    if (!mine || (onlyEmpty && tagsOf(mine).length)) return;
+    var ids = names.map(function (x) { return typeof x === "string" ? tagIdByName(x, true) : ""; }).filter(Boolean);
+    setTags(mine, ids.filter(function (x, i) { return ids.indexOf(x) === i; }));
+  });
+}
+// Ordine dei giocatori negli elenchi: alfabetico (predefinito) o per numero di maglia; per la
+// convocazione anche per ruolo (nell'ordine dei ruoli), sempre alfabetico a parità.
+function plOrder() { return S.settings.order === "num" ? "num" : "az"; }
+function numOf(n) { var r = /^(\d{1,3})\s/.exec(n || ""); return r ? +r[1] : 1e9; }
+function byName(a, b) { return String(shirtOf(a).s).localeCompare(String(shirtOf(b).s), "it", { sensitivity: "base" }); }
+function roleRank(n) {
+  var tags = roleTags(), best = 1e9;
+  tagsOf(n).forEach(function (id) { for (var i = 0; i < tags.length; i++) if (tags[i].id === id && i < best) best = i; });
+  return best;
+}
+function sortP(list, ord) {
+  ord = ord || plOrder();
+  return list.slice().sort(function (a, b) {
+    if (ord === "num") return numOf(a) - numOf(b) || byName(a, b);
+    if (ord === "ruolo") return roleRank(a) - roleRank(b) || byName(a, b);
+    return byName(a, b);
+  });
+}
+function orderSegHTML() {
+  var o = plOrder();
+  return '<div class="seg mini" role="group" aria-label="Ordine dei giocatori"><button data-a="ord-set" data-v="az" aria-pressed="' + (o === "az") + '">A–Z</button>' +
+    '<button data-a="ord-set" data-v="num" aria-pressed="' + (o === "num") + '">N° maglia</button></div>';
+}
+// Filtri per ruolo sopra un elenco di giocatori: Tutti, i ruoli usati, Senza ruolo (key = quale elenco).
+function tagCur(key) { return (ui.tagF || {})[key] || ""; }
+function tagPass(key, n) { var c = tagCur(key); return !c || hasTag(n, c); }
+function tagFilterHTML(key, names) {
+  var cur = tagCur(key), used = roleTags().filter(function (t) { return names.some(function (n) { return hasTag(n, t.id); }); });
+  if (!used.length) return "";
+  var cnt = function (id) { return names.filter(function (n) { return hasTag(n, id); }).length; };
+  var b = function (id, label, c) { return '<button class="chip tagf" data-a="tag-f" data-k="' + key + '" data-v="' + id + '" aria-pressed="' + (cur === id) + '">' + label + "<small>" + c + "</small></button>"; };
+  var none = cnt("none");
+  return '<div class="chips tagrow">' + b("", "Tutti", names.length) + used.map(function (t) { return b(t.id, esc(tagName(t)), cnt(t.id)); }).join("") +
+    (none ? b("none", "Senza ruolo", none) : "") + "</div>";
+}
+// Cambia nome (o numero) a un giocatore della mia rosa, anche in formazione, partita e ruoli.
+function renamePlayer(from, to) {
+  staffRename(from, to);
+  var p = ptags();
+  if (p[from]) { p[to] = p[from]; delete p[from]; }
+}
+function removePlayer(n) { staffRemove(n); delete ptags()[n]; }
+// Schermata dei ruoli: elenco con nome modificabile, giocatori, elimina; nuovo ruolo.
+function vRoles() {
+  var tags = roleTags(), roster = S.settings.roster;
+  var h = topBar("Ruoli") + '<p class="lead">Ruoli dei giocatori<small>Servono a filtrare la rosa nella convocazione e nella formazione.</small></p>' +
+    guideHTML("?", "Tocca <b>Giocatori</b> accanto a un ruolo per sceglierne tanti insieme, oppure apri un giocatore nella rosa. Un giocatore può avere più ruoli. Il nome di un ruolo si cambia scrivendoci sopra.");
+  h += '<section class="panel"><div class="list">' + tags.map(function (t) {
+    var n = roster.filter(function (x) { return hasTag(x, t.id); }).length;
+    return '<div class="item"><input type="text" class="grow" id="tg-' + esc(t.id) + '" value="' + esc(tagName(t)) + '" aria-label="Nome del ruolo">' +
+      '<button class="btn" data-a="tg-open" data-v="' + esc(t.id) + '">' + L("Giocatori", "Players") + " · " + n + "</button>" +
+      '<button class="link danger" data-a="tg-del" data-v="' + esc(t.id) + '" aria-label="Elimina il ruolo">✕</button></div>';
+  }).join("") + "</div>" + (tags.length ? "" : '<div class="empty">Nessun ruolo.</div>') + "</section>";
+  h += '<section class="panel"><h2>Nuovo ruolo</h2><div class="row"><input type="text" id="tg-new" class="grow" autocomplete="off" placeholder="Es. Terzino, Ala, Punta"><button class="btn primary" data-a="tg-add">Aggiungi</button></div>' +
+    (ROLE_DEF.some(function (r) { return !tagById(r[0]); }) ? '<button class="link" data-a="tg-reset">Rimetti i ruoli predefiniti</button>' : "") + "</section>";
+  return h;
+}
+// Un ruolo: tutta la rosa, un tocco per dare o togliere il ruolo.
+function vRoleOne(id) {
+  var t = tagById(id), roster = sortP(S.settings.roster);
+  if (!t) { ui.p = { sec: "roles" }; return vRoles(); }
+  var n = roster.filter(function (x) { return hasTag(x, id); }).length;
+  return topBar(tagName(t)) + '<p class="lead">' + esc(tagName(t)) + "<small>" + L(n + " giocatori con questo ruolo", n + " players with this role") + "</small></p>" +
+    guideHTML("?", "Tocca i giocatori a cui dare questo ruolo; toccali di nuovo per toglierlo.") +
+    '<section class="panel">' + orderSegHTML() + '<div class="chips" style="margin-top:12px">' + roster.map(function (p) {
+      return '<button class="chip" data-a="tg-toggle" data-k="' + esc(id) + '" data-v="' + esc(p) + '" aria-pressed="' + hasTag(p, id) + '">' + esc(p) + "</button>";
+    }).join("") + "</div>" + (roster.length ? "" : '<div class="empty">La rosa è vuota.</div>') + "</section>";
+}
+
 /* ---------- formazione ---------- */
 // Moduli per numero di giocatori in campo (portiere escluso dalla sigla).
 var MODULI = {
   5: ["2-2", "1-2-1", "2-1-1"],
+  6: ["2-2-1", "3-2", "2-1-2", "1-3-1"],
   7: ["2-3-1", "3-2-1", "3-1-2", "2-1-2-1"],
   8: ["3-3-1", "2-3-2", "3-2-2"],
   9: ["3-3-2", "3-2-3", "4-3-1", "3-4-1"],
-  11: ["4-4-2", "4-3-3", "3-5-2", "4-2-3-1", "3-4-3", "5-3-2"]
+  10: ["4-4-1", "4-3-2", "3-4-2", "4-2-3"],
+  11: ["4-4-2", "4-3-3", "3-5-2", "4-2-3-1", "3-4-3", "5-3-2", "4-1-4-1", "3-4-1-2"]
 };
 function modSize(mod) { return 1 + mod.split("-").reduce(function (a, b) { return a + +b; }, 0); }
 function fitSlots(slots, n) { slots = slots.slice(0, n); while (slots.length < n) slots.push(""); return slots; }
@@ -1255,7 +1410,7 @@ function roleOf(mod, i) {
 }
 function benchHTML(st) {
   if (!st.bench.length) return "";
-  return '<div class="bench"><span class="muted small">Panchina</span>' + st.bench.map(function (p) {
+  return '<div class="bench"><span class="muted small">Panchina</span>' + sortP(st.bench).map(function (p) {
     var s = st.stats[p];
     return '<span class="bp">' + esc(p) + (s && s.outAt ? "<small>\u25BC " + s.outAt + "</small>" : "") + "</span>";
   }).join("") + "</div>";
@@ -1451,13 +1606,13 @@ function myLineupForStaff() {
   return null;
 }
 function staffPayload(kind) {
-  var d = { v: 1, k: kind, team: S.settings.team || "", roster: S.settings.roster.slice() };
+  var d = { v: 1, k: kind, team: S.settings.team || "", roster: S.settings.roster.slice(), ruoli: ruoliOf(S.settings.roster) };
   if (kind !== "rosa") d.lu = myLineupForStaff();
   var m = S.match;
   if (kind === "match" && m && m.status === "planned") {
     var ok = oppKey(m);
     d.m = { opp: oppName(m), side: m.mySide, periods: m.periods, minutes: m.minutes,
-      plan: { comp: m.plan.comp, data: m.plan.data, ritrovoOra: m.plan.ritrovoOra, ritrovoLuogo: m.plan.ritrovoLuogo, inizioOra: m.plan.inizioOra, impianto: m.plan.impianto, az: !!m.plan.az } };
+      plan: { comp: m.plan.comp, data: m.plan.data, ritrovoOra: m.plan.ritrovoOra, ritrovoLuogo: m.plan.ritrovoLuogo, inizioOra: m.plan.inizioOra, impianto: m.plan.impianto, ord: convOrd(m) } };
     if (oppName(m) && S.oppRosters[ok]) d.opp = S.oppRosters[ok].slice();
   }
   return d;
@@ -1501,8 +1656,12 @@ function staffParse(text) {
     var p = d.m.plan || {};
     out.m = { opp: str(d.m.opp), side: d.m.side === "away" ? "away" : "home", periods: Math.min(8, Math.max(1, +d.m.periods || 2)), minutes: Math.min(90, Math.max(1, +d.m.minutes || 45)),
       plan: { comp: str(p.comp), data: /^\d{4}-\d{2}-\d{2}$/.test(p.data) ? p.data : "", ritrovoOra: /^\d{2}:\d{2}$/.test(p.ritrovoOra) ? p.ritrovoOra : "", ritrovoLuogo: str(p.ritrovoLuogo),
-        inizioOra: /^\d{2}:\d{2}$/.test(p.inizioOra) ? p.inizioOra : "", impianto: str(p.impianto), az: !!p.az } };
+        inizioOra: /^\d{2}:\d{2}$/.test(p.inizioOra) ? p.inizioOra : "", impianto: str(p.impianto), ord: ["az", "num", "ruolo"].indexOf(p.ord) >= 0 ? p.ord : "az" } };
     out.opp = list(d.opp).filter(Boolean);
+  }
+  if (d.ruoli && typeof d.ruoli === "object" && !Array.isArray(d.ruoli)) {
+    out.ruoli = {};
+    Object.keys(d.ruoli).slice(0, 300).forEach(function (k) { if (Array.isArray(d.ruoli[k])) out.ruoli[str(k)] = d.ruoli[k].slice(0, 6).map(function (x) { return str(x, 30); }).filter(Boolean); });
   }
   if (out.k !== "rosa" && !out.lu && !out.m) out.k = "rosa";
   return out;
@@ -1595,6 +1754,8 @@ function staffImport() {
     df.only.forEach(function (n) { if (ch.only[n]) staffRemove(n); });
   }
   if (!S.settings.team && inc.team) S.settings.team = inc.team;
+  // ruoli: con "sostituisci" quelli ricevuti, altrimenti solo a chi non ne ha
+  if (inc.ruoli) applyRuoli(inc.ruoli, st.mode !== "replace");
   // la formazione usa i giocatori della mia rosa (riconosciuti dal nome); chi non c'è lascia il posto vuoto
   var by = {};
   S.settings.roster.forEach(function (n) { by[staffNorm(n)] = n; });
@@ -2262,17 +2423,18 @@ function vPlan() {
   if (st === "conv") {
     var L = m.lineup, roster = S.settings.roster, cv = convocati(m).length, inC = L.slots.filter(Boolean).length;
     var h2 = topBar("Convocazione") + '<p class="lead">Chi convochi?<small>Passo 3 di 5</small></p>' +
-      guideHTML(3, "Per ogni giocatore tocca <b>Campo</b> (titolare), <b>Panch.</b> (in panchina) o <b>Tribuna</b> (non convocato). In alto vedi i conteggi.");
-    h2 += '<div class="cvhead"><div><b>' + inC + "/" + L.slots.length + "</b><span>In campo</span></div><div><b>" + L.bench.length + "</b><span>Panchina</span></div>" +
-      '<div class="' + (cv > 20 ? "over" : "") + '"><b>' + cv + "</b><span>Convocati" + (cv > 20 ? " (max 20)" : "") + "</span></div></div>";
+      guideHTML(3, "Se vuoi, tocca prima un ruolo per vedere solo quei giocatori. Poi per ogni giocatore tocca <b>Campo</b> (titolare), <b>Panch.</b> (in panchina) o <b>Tribuna</b> (non convocato). I conteggi in alto restano sempre visibili.");
+    h2 += '<div class="cvstick"><div class="cvhead"><div><b>' + inC + "/" + L.slots.length + "</b><span>In campo</span></div><div><b>" + L.bench.length + "</b><span>Panchina</span></div>" +
+      '<div class="' + (cv > 20 ? "over" : "") + '"><b>' + cv + "</b><span>Convocati" + (cv > 20 ? " (max 20)" : "") + "</span></div></div>" + tagFilterHTML("cv", roster) + "</div>";
     h2 += '<section class="panel"><h2>Giocatori in campo</h2><div class="seg">' + Object.keys(MODULI).map(function (n) {
       return '<button data-a="cv-size" data-v="' + n + '" aria-pressed="' + (+n === L.slots.length) + '">' + n + "</button>";
     }).join("") + "</div></section>";
     if (!roster.length) return h2 + '<section class="panel"><div class="empty">La rosa è vuota.</div><button class="btn primary block" data-a="r-go" data-v="mine">Inserisci la rosa</button></section>';
-    var sorted2 = roster.slice().sort(function (a, b) { return shirtOf(a).s.localeCompare(shirtOf(b).s, "it"); });
-    h2 += '<section class="panel">' + sorted2.map(function (n) {
+    var cta = tagActive("cv", roster), shown = sortP(roster).filter(function (n) { return !cta || hasTag(n, cta); });
+    h2 += '<section class="panel"><div class="row" style="justify-content:space-between"><h2>' + (cta ? esc(cta === "none" ? T("Senza ruolo") : tagName(tagById(cta))) : "Tutta la rosa") +
+      ' <span class="muted">' + shown.length + "</span></h2>" + orderSegHTML() + "</div>" + shown.map(function (n) {
       var s2 = cvState(L, n), b = function (v, l) { return '<button data-a="cv-set" data-v="' + v + '" data-n="' + esc(n) + '" aria-pressed="' + (s2 === v) + '">' + l + "</button>"; };
-      return '<div class="cvrow"><span class="nm">' + esc(n) + '</span><div class="seg3">' + b("campo", "Campo") + b("panchina", "Panch.") + b("tribuna", "Tribuna") + "</div></div>";
+      return '<div class="cvrow"><span class="nm">' + esc(n) + tagBadges(n) + '</span><div class="seg3">' + b("campo", "Campo") + b("panchina", "Panch.") + b("tribuna", "Tribuna") + "</div></div>";
     }).join("") + "</section>";
     return h2 + '<button class="btn ghost block" data-a="r-go" data-v="mine">Aggiungi o correggi giocatori della rosa</button>' + nextBtn("conv");
   }
@@ -2280,7 +2442,14 @@ function vPlan() {
     var d = convData(m);
     return topBar("Convocazione") + '<p class="lead">La convocazione<small>Passo 5 di 5</small></p>' +
       guideHTML(5, "Controlla il foglio qui sotto, poi tocca <b>Crea e condividi il PDF</b> per mandarlo su WhatsApp o salvarlo.") +
-      '<div class="seg"><button data-a="p-az" data-v="0" aria-pressed="' + !pl.az + '">Ordine: formazione</button><button data-a="p-az" data-v="1" aria-pressed="' + !!pl.az + '">Ordine: A–Z</button></div>' +
+      '<div class="seg">' + [["az", "Ordine: A–Z"], ["num", "N° maglia"], ["ruolo", "Ruolo"]].map(function (o) {
+        return '<button data-a="p-ord" data-v="' + o[0] + '" aria-pressed="' + (convOrd(m) === o[0]) + '">' + o[1] + "</button>";
+      }).join("") + "</div>" +
+      '<section class="panel"><h2>Testi del foglio</h2><div class="fields">' +
+      '<label class="f wide">Titolo<input type="text" id="p-f-titolo" autocomplete="off" value="' + esc(d.titolo) + '"></label>' +
+      '<label class="f">Scritta prima della categoria<input type="text" id="p-f-etichetta" autocomplete="off" value="' + esc(d.etichetta) + '" placeholder="Vuota = nessuna scritta"></label>' +
+      '<label class="f">Categoria<input type="text" id="p-f-categoria" autocomplete="off" value="' + esc(d.categoria) + '"></label></div>' +
+      '<div class="note">Valgono per questa partita. Per tutte le partite: Home → Società.</div></section>' +
       '<div class="sheetwrap" id="sheetwrap">' + a4HTML(d) + "</div>" +
       (d.logo ? "" : '<div class="note">Il logo della società si aggiunge in Home → Società, insieme ai testi fissi.</div>') +
       '<button class="btn primary big block" data-a="p-pdf"' + (d.sel.length ? "" : " disabled") + ">Crea e condividi il PDF</button>" +
@@ -2311,7 +2480,7 @@ function a4HTML(d) {
   var cs = d.color ? ' style="--c1:' + rgbHex(onWhite(d.color)) + ";--cf:" + rgbHex(d.color) + '"' : "";
   return '<div class="a4" id="a4"' + cs + '><div class="fr"><div class="club">' + esc(d.club) + "</div>" +
     (d.logo ? '<img class="lg" src="' + d.logo + '" alt="">' : "") +
-    '<div class="tit">CONVOCAZIONE GARA UFFICIALE – <span class="c">CATEGORIA</span> <span class="u">' + esc(d.categoria) + "</span></div>" +
+    '<div class="tit">' + esc(d.titolo) + " – " + (d.etichetta ? '<span class="c">' + esc(d.etichetta) + "</span> " : "") + '<span class="u">' + esc(d.categoria) + "</span></div>" +
     '<p class="ln"><span class="lb">Avversario:</span> ' + esc(d.avversario) + "</p>" +
     '<p class="ln"><span class="lb">Competizione:</span> ' + esc(d.competizione) + "</p>" +
     '<p class="ln gap"><span class="lb">Data:</span> ' + esc(fmtData(d.data)) + "</p>" +
@@ -2365,8 +2534,10 @@ function buildPdf(d) {
       doc.addImage(d.logo, CX - lw / 2, 45 + (29.2 - lh2) / 2, lw, lh2);
     } catch (e) {}
   }
-  var titleSegs = [[L("CONVOCAZIONE GARA UFFICIALE - ", "OFFICIAL MATCH CALL-UP - "), GREY, "normal", 11.5], [L("CATEGORIA ", "AGE GROUP "), RED, "bold", 11.5], [d.categoria, BLK, "bold", 16]], tw = 0;
+  var titleSegs = [[d.titolo + " - ", GREY, "normal", 11.5]].concat(d.etichetta ? [[d.etichetta + " ", RED, "bold", 11.5]] : []).concat([[d.categoria || "", BLK, "bold", 16]]), tw = 0;
   titleSegs.forEach(function (sg) { set(sg[2], sg[3], sg[1]); tw += doc.getTextWidth(pdfText(sg[0])); });
+  // un titolo lungo si rimpicciolisce fino a stare nella cornice
+  if (tw > 176) { var kz = 176 / tw; titleSegs.forEach(function (sg) { sg[3] *= kz; }); tw = 176; }
   line(titleSegs, CX - tw / 2, 84);
   var FS = 11;
   line([[L("Avversario: ", "Opponent: "), BUR, "normal", FS], [d.avversario, BLK, "normal", FS]], X, 93);
@@ -2475,6 +2646,8 @@ function vClub() {
   }, area = function (k, label) { return '<label class="f wide">' + label + '<textarea class="field" id="c-' + k + '">' + esc(c[k]) + "</textarea></label>"; };
   return topBar("Società") +
     '<section class="panel"><div class="fields">' + fld("club", "Società", "Es. A.S.D. Polisportiva") + fld("categoria", "Categoria", "Es. Under 17") +
+    '<label class="f wide">Titolo della convocazione<input type="text" id="c-titolo" autocomplete="off" value="' + esc(c.titolo || T("CONVOCAZIONE GARA UFFICIALE")) + '"></label>' +
+    '<label class="f wide">Scritta prima della categoria<input type="text" id="c-etichetta" autocomplete="off" value="' + esc(c.etichetta != null ? c.etichetta : T("CATEGORIA")) + '" placeholder="Vuota = nessuna scritta"></label>' +
     "</div></section>" +
     logoPanelHTML("c", c.logo) + colorsHTML("c", c) +
     '<section class="panel"><h2>Valori proposti per ogni partita</h2><div class="fields">' + fld("competizione", "Competizione") +
@@ -2506,12 +2679,12 @@ function loadLogo(file, scope) {
 function filePanel() {
   return '<p class="lead">Le tue rose in un file<small>Salvale sul dispositivo e caricale più tardi, anche su un altro telefono o sul PC.</small></p>' +
     '<div class="tiles">' + tile("r-saveall", ic("folder"), "Salva tutte le rose", "La tua squadra e tutti gli avversari") +
-    '<label class="tile" for="r-file"><span class="ti">' + ic("list") + '</span><span class="tlab">Carica rose da file<small>I nomi già presenti non si duplicano</small></span><span class="chev">' + CHEV + "</span></label></div>" +
+    '<label class="tile" for="r-file"><span class="ti">' + ic("list") + '</span><span class="tlab">Carica rose da file<small>Sostituisce la rosa attuale (prima ti chiede di esportarla)</small></span><span class="chev">' + CHEV + "</span></label></div>" +
     '<input type="file" id="r-file" accept=".json,.txt,.csv,application/json,text/plain" hidden>' +
     '<div class="note">Per una sola squadra usa Salva su file nella sua rosa. Un file di testo con un nome per riga va nella rosa aperta.</div>';
 }
 function rosterEntries(all) {
-  var mine = { squadra: S.settings.team || T("La mia squadra"), mia: true, giocatori: S.settings.roster.slice() };
+  var mine = { squadra: S.settings.team || T("La mia squadra"), mia: true, giocatori: S.settings.roster.slice(), ruoli: ruoliOf(S.settings.roster) };
   if (!all) {
     if (ui.rTab !== "opp") return [mine];
     return [{ squadra: S.oppLabels[ui.rOpp] || ui.rOpp, mia: false, giocatori: S.oppRosters[ui.rOpp].slice() }];
@@ -2555,48 +2728,77 @@ function saveRosters(all) {
   var text = JSON.stringify({ app: "misterbook", tipo: "rose", salvato: new Date().toISOString(), rose: entries }, null, 2);
   saveFile(fileName(all ? L("MisterBook rose ", "MisterBook squads ") + new Date().toISOString().slice(0, 10) : L("Rosa ", "Squad ") + entries[0].squadra) + ".json", text);
 }
-// Carica un file: le rose del JSON vanno nella mia rosa (mia: true) o in quella dell'avversario
-// con lo stesso nome; un file di testo va nella rosa aperta. I nomi già presenti non si duplicano.
+// Carica un file: ogni rosa del file SOSTITUISCE quella che c'è (la mia, oppure l'avversario con lo stesso
+// nome); un file di testo va nella rosa aperta. Prima avvisa cosa si perde e propone di esportarlo.
 function loadRosters(text, fname) {
-  var data = null, entries;
+  var data = null, entries, pd = null;
   try { data = JSON.parse(text); } catch (e) {}
   if (data && data.app === "misterbook" && data.tipo === "staff") { staffFile(text, fname); return; }
   if (data && Array.isArray(data.rose)) entries = data.rose;
   else if (data && Array.isArray(data.rosa)) {
     // rosa.json dell'app Convocazioni: { rosa: ["COGNOME NOME", …], predefiniti: { club, categoria, … } }
-    var pd = data.predefiniti || {};
+    pd = data.predefiniti || {};
     entries = [{ squadra: S.settings.team || pd.club || "", mia: true, giocatori: data.rosa.map(function (x) { return titleCase(String(x)); }) }];
-    var cc = {};
-    ["club", "categoria", "competizione", "ritrovoOra", "ritrovoLuogo", "inizioOra", "impianto", "documenti", "kit", "puntualita", "assenze", "motto"].forEach(function (k) { if (pd[k]) cc[k] = String(pd[k]); });
-    S.settings.conv = Object.assign({}, S.settings.conv, cc);
   }
   else if (data && Array.isArray(data.giocatori)) entries = [data];
   else {
     var opp = ui.rTab === "opp";
-    var label = opp ? (ui.rOpp ? S.oppLabels[ui.rOpp] || ui.rOpp : String(fname || "").replace(/\.[^.]+$/, "").replace(/^rosa\s+/i, "")) : S.settings.team;
-    entries = [{ squadra: label, mia: !opp, giocatori: splitNames(text) }];
+    var label0 = opp ? (ui.rOpp ? S.oppLabels[ui.rOpp] || ui.rOpp : String(fname || "").replace(/\.[^.]+$/, "").replace(/^rosa\s+/i, "")) : S.settings.team;
+    entries = [{ squadra: label0, mia: !opp, giocatori: splitNames(text) }];
   }
-  var done = [];
+  var jobs = [], mj = null;
   entries.forEach(function (r) {
-    var label = String((r && r.squadra) || "").trim(), list;
-    var names = ((r && r.giocatori) || []).map(function (x) { return String(x).trim(); }).filter(Boolean);
-    if (r && r.mia) {
-      list = S.settings.roster;
-      if (!S.settings.team && label) S.settings.team = label;
-      label = label || S.settings.team || "La mia squadra";
-    } else {
-      if (!label) return;
-      var k = label.toLowerCase();
-      if (!S.oppRosters[k]) S.oppRosters[k] = [];
-      if (!S.oppLabels[k]) S.oppLabels[k] = label;
-      list = S.oppRosters[k];
-    }
-    var n = 0;
-    names.forEach(function (p) { if (list.indexOf(p) < 0) { list.push(p); n++; } });
-    done.push(label + " +" + n);
+    if (!r || typeof r !== "object") return;
+    var label = String(r.squadra || "").trim().slice(0, 60), seen = {};
+    var names = (Array.isArray(r.giocatori) ? r.giocatori : []).slice(0, 300).map(function (x) { return String(x).trim().slice(0, 80); })
+      .filter(function (x) { if (!x || seen[x]) return false; seen[x] = 1; return true; });
+    if (r.mia) { if (!mj) { mj = { mine: true, label: label, names: names, ruoli: r.ruoli }; jobs.push(mj); } }
+    else if (label) jobs.push({ mine: false, key: label.toLowerCase(), label: label, names: names });
   });
-  save(); render();
-  toast(done.length ? "Rose caricate: " + done.join(", ") : "Nel file non ci sono rose da caricare", 3500);
+  if (!jobs.length) { toast("Nel file non ci sono rose da caricare", 3500); return; }
+  // con più squadre: un file di un'altra delle mie squadre (stesso nome) va in quella, se non c'è una partita aperta
+  var target = null;
+  if (mj && mj.label && !S.match && staffNorm(mj.label) !== staffNorm(S.settings.team)) {
+    S.teams.forEach(function (t) { if (t.id !== S.settings.teamId && staffNorm(t.team || "") === staffNorm(mj.label)) target = t; });
+  }
+  var lose = [];
+  if (mj) {
+    var cn = target ? (target.roster || []).length : S.settings.roster.length;
+    if (cn) lose.push(L("la rosa di ", "the squad of ") + ((target ? target.team : S.settings.team) || T("La mia squadra")) + " (" + pl(cn, L("giocatore", "player"), L("giocatori", "players")) + ")");
+  }
+  jobs.forEach(function (j) { if (!j.mine && (S.oppRosters[j.key] || []).length) lose.push(L("la rosa di ", "the squad of ") + j.label); });
+  var apply = function () {
+    if (mj) {
+      if (target) useTeam(target.id);
+      // chi non c'è nel file esce anche da formazione e partita in preparazione, poi la rosa diventa quella del file
+      var keep = {};
+      mj.names.forEach(function (n) { keep[n] = 1; });
+      S.settings.roster.slice().forEach(function (n) { if (!keep[n]) removePlayer(n); });
+      S.settings.roster = mj.names.slice();
+      if (!S.settings.team && mj.label) S.settings.team = mj.label;
+      if (mj.ruoli) { S.settings.ptags = {}; applyRuoli(mj.ruoli, false); }
+      if (pd) {
+        var cc = {};
+        ["club", "categoria", "competizione", "ritrovoOra", "ritrovoLuogo", "inizioOra", "impianto", "documenti", "kit", "puntualita", "assenze", "motto"].forEach(function (k) { if (pd[k]) cc[k] = String(pd[k]); });
+        S.settings.conv = Object.assign({}, S.settings.conv, cc);
+      }
+    }
+    jobs.forEach(function (j) {
+      if (j.mine) return;
+      S.oppRosters[j.key] = j.names.slice();
+      if (!S.oppLabels[j.key]) S.oppLabels[j.key] = j.label;
+    });
+    save(); render();
+    toast(L("Rose caricate: ", "Squads loaded: ") + jobs.map(function (j) { return (j.mine ? S.settings.team || T("La mia squadra") : j.label) + " (" + j.names.length + ")"; }).join(", "), 3500);
+  };
+  if (!lose.length) { apply(); return; }
+  var confirmIt = function () {
+    ui.confirm = { title: T("Sostituire i dati attuali?"), danger: true, ok: T("Sostituisci"), fn: apply,
+      text: L("Il file sostituisce ", "The file replaces ") + lose.join(", ") + L(". Quello che c'è adesso si perde: se vuoi conservarlo, esportalo prima.", ". What is there now will be lost: if you want to keep it, export it first."),
+      alt: T("Esporta prima"), altFn: function () { saveRosters(true); setTimeout(confirmIt, 700); } };
+    renderLayer();
+  };
+  confirmIt();
 }
 function rosterList() { return ui.rTab === "opp" ? (ui.rOpp && S.oppRosters[ui.rOpp]) : S.settings.roster; }
 // Rosa: un menu con La mia squadra / Avversari / Salva e carica, ognuna nella sua schermata.
@@ -2607,10 +2809,13 @@ function vRoster() {
     return topBar("Rosa") + '<div class="tiles">' +
       tile("r-go", ic("shirt"), esc(S.settings.team || "La mia squadra"), S.settings.roster.length + " giocatori", ' data-v="mine"') +
       tile("teams", ic("list"), "Le mie squadre", S.teams.length > 1 ? S.teams.length + " squadre · cambia o aggiungi" : "Segui anche un'altra squadra o un altro campionato") +
+      tile("r-go", ic("formation"), "Ruoli", roleTags().map(tagName).slice(0, 4).join(", ") + (roleTags().length > 4 ? "…" : ""), ' data-v="roles"') +
       tile("r-go", ic("opp"), "Avversari", opps ? opps + " squadre" : "Nessuna squadra salvata", ' data-v="opps"') +
       tile("r-go", ic("folder"), "Salva e carica", "Rose in un file, anche per un altro dispositivo", ' data-v="file"') +
       tile("st-go", ic("share"), "Staff", "Invia o ricevi rosa e formazione", "") + "</div>";
   }
+  if (sec === "roles") return vRoles();
+  if (sec === "role") return vRoleOne(ui.p.id);
   if (sec === "file") {
     ui.rTab = null;
     return topBar("Salva e carica") + filePanel(null);
@@ -2639,11 +2844,20 @@ function vRoster() {
   h += guideHTML("?", "Scrivi cognome e nome (con il numero di maglia davanti, se vuoi, es. 10 Rossi Mario) e tocca <b>Aggiungi</b>. Puoi scriverne tanti separati da virgola.");
   h += '<section class="panel"><h2>Aggiungi giocatori</h2><div class="row"><input type="text" id="r-new" class="grow" autocomplete="off" placeholder="Es. 10 Rossi"><button class="btn primary" data-a="r-add">Aggiungi</button></div>' +
     '<div class="note">Anche tanti insieme, separati da virgola. Il numero di maglia prima del nome compare sul campo.</div></section>' +
-    '<section class="panel"><h2>' + r.length + " giocatori</h2>";
+    '<section class="panel"><div class="row" style="justify-content:space-between"><h2>' + r.length + " giocatori</h2>" + (sec === "mine" ? orderSegHTML() : "") + "</div>";
   if (!r.length) h += '<div class="empty">La rosa è vuota.</div>';
   else {
+    if (sec === "mine") h += '<div class="note">Tocca un giocatore per cambiare numero, nome o ruoli.</div>';
     h += '<div class="list">';
-    r.forEach(function (p, i) { h += '<div class="item"><span class="grow t">' + esc(p) + '</span><button class="link danger" data-a="r-del" data-i="' + i + '" aria-label="Rimuovi ' + esc(p) + '">Rimuovi</button></div>'; });
+    (sec === "mine" ? sortP(r) : r).forEach(function (p) {
+      if (sec !== "mine") { h += '<div class="item"><span class="grow t">' + esc(p) + '</span><button class="link danger" data-a="r-del" data-v="' + esc(p) + '" aria-label="Rimuovi ' + esc(p) + '">Rimuovi</button></div>'; return; }
+      if (ui.rEdit !== p) { h += '<button class="item" data-a="r-edit" data-v="' + esc(p) + '"><span class="grow t">' + esc(p) + tagBadges(p) + '</span><span class="chev" style="color:var(--muted)">' + CHEV + "</span></button>"; return; }
+      var sh = /^(\d{1,3})\s+(.+)$/.exec(p), pe = ui.pe && ui.pe.of === p ? ui.pe : { num: sh ? sh[1] : "", name: sh ? sh[2] : p };
+      h += '<div class="pedit"><div class="row"><input type="text" id="pe-num" inputmode="numeric" maxlength="3" placeholder="N°" value="' + esc(pe.num) + '" style="flex:0 0 72px;width:72px" aria-label="Numero di maglia">' +
+        '<input type="text" id="pe-name" class="grow" autocomplete="off" value="' + esc(pe.name) + '" aria-label="Cognome e nome"></div><h4>Ruoli</h4><div class="chips">' +
+        roleTags().map(function (t) { return '<button class="chip" data-a="pe-tag" data-v="' + esc(t.id) + '" aria-pressed="' + hasTag(p, t.id) + '">' + esc(tagName(t)) + "</button>"; }).join("") +
+        '</div><div class="controls"><button class="btn danger" data-a="r-del" data-v="' + esc(p) + '">Rimuovi</button><button class="btn primary" data-a="pe-save">Salva</button></div></div>';
+    });
     h += '</div><button class="link danger" data-a="r-clear" style="display:block;margin:16px auto 4px;font-weight:700">Svuota la rosa</button>';
   }
   return h + "</section>" + '<div class="controls"><button class="btn ghost" data-a="r-save"' + (r.length ? "" : " disabled") + ">Salva su file</button>" +
@@ -2983,9 +3197,10 @@ function vLineup() {
     guideHTML(ui.luNext ? 4 : "?", "Scegli quanti giocano e il modulo. Poi tocca un cerchio sul campo e il giocatore da mettere in quel ruolo.");
   h += '<section class="panel"><h2>Giocatori in campo</h2><div class="seg">' + Object.keys(MODULI).map(function (n) {
     return '<button data-a="lu-size" data-v="' + n + '" aria-pressed="' + (+n === size) + '">' + n + "</button>";
-  }).join("") + '</div><div class="chips">' + (MODULI[size] || [L.mod]).map(function (mod) {
+  }).join("") + '</div><div class="chips">' + (MODULI[size] || []).concat((MODULI[size] || []).indexOf(L.mod) < 0 ? [L.mod] : []).map(function (mod) {
     return '<button class="chip" data-a="lu-mod" data-v="' + mod + '" aria-pressed="' + (mod === L.mod) + '">' + mod + "</button>";
-  }).join("") + "</div></section>";
+  }).join("") + "</div>" +
+    '<div class="row"><input type="text" id="lu-custom" class="grow" autocomplete="off" inputmode="numeric" placeholder="Altro modulo, es. 4-1-4-1"><button class="btn" data-a="lu-custom">Usa</button></div></section>';
   h += pitchHTML(L.mod, L.slots, null, { edit: true, sel: sel, kit: kitFor(m, t) });
   if (sel != null) {
     h += '<section class="panel"><h2>' + roleOf(L.mod, sel) + (L.slots[sel] ? ": " + esc(L.slots[sel]) : "") + "</h2>" +
@@ -2997,10 +3212,10 @@ function vLineup() {
   } else {
     h += '<div class="note">Tocca un ruolo sul campo per scegliere il giocatore.</div>';
   }
-  h += '<section class="panel"><h2>Panchina \u00b7 ' + bench.length + "</h2>" +
-    (bench.length ? '<div class="chips">' + bench.map(function (p) { return chip(p, "lu-bench", " on"); }).join("") + "</div>" : '<div class="empty">Nessun giocatore in panchina.</div>') +
+  h += '<section class="panel"><div class="row" style="justify-content:space-between"><h2>Panchina \u00b7 ' + bench.length + "</h2>" + orderSegHTML() + "</div>" +
+    (bench.length ? '<div class="chips">' + sortP(bench).map(function (p) { return chip(p, "lu-bench", " on"); }).join("") + "</div>" : '<div class="empty">Nessun giocatore in panchina.</div>') +
     "<h2>Tribuna \u00b7 non convocati</h2>" +
-    (out.length ? '<div class="chips">' + out.map(function (p) { return chip(p, "lu-bench"); }).join("") + "</div>" : '<div class="empty">Tutta la rosa è in campo o in panchina.</div>') +
+    (out.length ? '<div class="chips">' + sortP(out).map(function (p) { return chip(p, "lu-bench"); }).join("") + "</div>" : '<div class="empty">Tutta la rosa è in campo o in panchina.</div>') +
     '<div class="note">Tocca un nome per spostarlo tra panchina e tribuna.</div>' +
     '<div class="row"><input type="text" id="lu-new" class="grow" autocomplete="off" placeholder="Nuovi giocatori, separati da virgola">' +
     '<button class="btn" data-a="lu-many">Aggiungi</button></div></section>';
@@ -3054,6 +3269,7 @@ function renderLayer() {
     h += '<div class="scrim" data-a="c-no"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' +
       '<div class="sh-head"><h3>' + esc(ui.confirm.title) + "</h3></div>" +
       (ui.confirm.text ? '<div class="note">' + esc(ui.confirm.text) + "</div>" : "") +
+      (ui.confirm.alt ? '<button class="btn primary block" data-a="c-alt">' + esc(ui.confirm.alt) + "</button>" : "") +
       '<div class="sh-foot"><button class="btn" data-a="c-no">Annulla</button><button class="btn ' + (ui.confirm.danger ? "danger" : "primary") + '" data-a="c-yes">' + esc(ui.confirm.ok) + "</button></div></div>";
   }
   if (ui.share) {
@@ -3075,16 +3291,24 @@ function renderLayer() {
 // (es. Panchina / Altri della rosa); la ricerca li filtra. Un nome nuovo si aggiunge alla rosa
 // solo col pulsante esplicito, che compare quando il nome cercato non è in elenco.
 // o: { key, input, q, groups: [[titolo, nomi]], act, attrs, cur, none, add, team }
+// Ruolo scelto per filtrare l'elenco key, se qualcuno dei nomi ce l'ha (altrimenti nessun filtro).
+function tagActive(key, names) {
+  var c = tagCur(key);
+  return c && names.some(function (n) { return hasTag(n, c); }) ? c : "";
+}
 function chooserHTML(o) {
-  var seen = {}, chip = function (p) {
+  var seen = {}, all = [], chip = function (p) {
     seen[p] = 1;
     return '<button class="chip" data-a="' + o.act + '"' + o.attrs + ' data-v="' + esc(p) + '" aria-pressed="' + (o.cur === p) + '">' + esc(p) + "</button>";
   };
+  o.groups.forEach(function (g) { g[1].forEach(function (p) { if (p && all.indexOf(p) < 0) all.push(p); }); });
+  var ta = tagActive(o.key, all);
   var h = '<div class="pick" data-picker="' + o.key + '" data-input="' + o.input + '">' +
-    '<input type="text" id="' + o.input + '" autocomplete="off" placeholder="Cerca nella rosa di ' + esc(o.team) + '" value="' + esc(o.q || "") + '">';
+    '<input type="text" id="' + o.input + '" autocomplete="off" placeholder="Cerca nella rosa di ' + esc(o.team) + '" value="' + esc(o.q || "") + '">' +
+    '<div class="pickbar">' + orderSegHTML() + "</div>" + tagFilterHTML(o.key, all);
   if (o.none) h += '<div class="chips"><button class="chip" data-a="' + o.act + '"' + o.attrs + ' data-v="" aria-pressed="' + (!o.cur) + '">Non indicato</button></div>';
   o.groups.forEach(function (g) {
-    var names = g[1].filter(function (p) { return p && !seen[p]; });
+    var names = sortP(g[1].filter(function (p) { return p && !seen[p] && (!ta || hasTag(p, ta)); }));
     if (names.length) h += '<div class="grp"><h4>' + g[0] + '</h4><div class="chips">' + names.map(chip).join("") + "</div></div>";
   });
   if (o.cur && !seen[o.cur]) h += '<div class="grp"><h4>Scelto</h4><div class="chips">' + chip(o.cur) + "</div></div>";
@@ -3227,7 +3451,16 @@ function lineupAction(a, el) {
   var m = findMatch(ui.lmid), t = ui.luTeam, L = lineupOf(m, t), v = el.getAttribute("data-v");
   var roster = playersOf(m, t), toBench = function (n) { if (n && L.bench.indexOf(n) < 0) L.bench.push(n); };
   var fromBench = function (n) { L.bench = L.bench.filter(function (x) { return x !== n; }); };
-  if (a === "lu-slot") { var si = +el.getAttribute("data-i"); ui.luSlot = ui.luSlot === si ? null : si; ui.luQ = ""; render(); return; }
+  if (a === "lu-slot") { var si = +el.getAttribute("data-i"); ui.luSlot = ui.luSlot === si ? null : si; ui.luQ = ""; luAutoTag(L, roster); render(); return; }
+  if (a === "lu-custom") {
+    // modulo scritto: i numeri dei reparti (4-1-4-1, anche 4141), da 3 a 10 giocatori di movimento
+    var raw = (document.getElementById("lu-custom").value || "").trim(), parts = /^\d{2,5}$/.test(raw) ? raw.split("") : raw.split(/[^\d]+/).filter(Boolean);
+    var tot = parts.reduce(function (x, y) { return x + +y; }, 0);
+    if (parts.length < 2 || parts.length > 5 || parts.some(function (x) { return +x < 1 || +x > 6; }) || tot < 3 || tot > 10) {
+      toast("Scrivi il modulo con i numeri dei reparti, es. 4-3-3 (da 3 a 10 giocatori di movimento)", 3500); return;
+    }
+    v = parts.map(Number).join("-"); a = "lu-mod";
+  }
   if (a === "lu-size" || a === "lu-mod") {
     L.mod = a === "lu-size" ? MODULI[v][0] : v;
     L.slots.slice(modSize(L.mod)).forEach(toBench);  // chi non ci sta più torna in panchina
@@ -3251,6 +3484,7 @@ function lineupAction(a, el) {
     L.slots[ui.luSlot] = v;
     var next = L.slots.indexOf("");
     ui.luSlot = next >= 0 ? next : null; ui.luQ = "";
+    luAutoTag(L, roster);
   }
   if (a === "lu-clear") { toBench(L.slots[ui.luSlot]); L.slots[ui.luSlot] = ""; }
   if (a === "lu-bench") { if (L.bench.indexOf(v) >= 0) fromBench(v); else toBench(v); }
@@ -3261,6 +3495,12 @@ function lineupAction(a, el) {
   rememberLineup(m, t); save(); render();
   if (a === "lu-many") { var again = document.getElementById("lu-new"); if (again) again.focus(); }
 }
+// Toccando un posto in campo, l'elenco mostra subito i giocatori di quel ruolo (se qualcuno ce l'ha).
+function luAutoTag(L, roster) {
+  ui.tagF = ui.tagF || {};
+  var id = ui.luSlot != null ? slotTag(L.mod, ui.luSlot) : "";
+  ui.tagF.lu = id && roster.some(function (n) { return hasTag(n, id); }) ? id : "";
+}
 function openLineup(lm, lt) {
   if (!lineupOf(lm, lt)) setLineup(lm, lt, newLineup(lm, lt));
   var LL = lineupOf(lm, lt);
@@ -3268,6 +3508,7 @@ function openLineup(lm, lt) {
   ui.lmid = lm.id; ui.luTeam = lt; ui.luQ = "";
   var empty = LL.slots.indexOf("");
   ui.luSlot = empty >= 0 ? empty : null;
+  luAutoTag(LL, playersOf(lm, lt));
   save(); go("lineup");
 }
 function splitNames(s) { return s.split(/[,;\n]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
@@ -3445,7 +3686,7 @@ document.addEventListener("click", function (ev) {
       CL.slots.slice(modSize(CL.mod)).forEach(function (n) { if (n && CL.bench.indexOf(n) < 0) CL.bench.push(n); });
       CL.slots = fitSlots(CL.slots, modSize(CL.mod)); rememberLineup(m, m.mySide); save(); render(); break;
     }
-    case "p-az": m.plan.az = el.getAttribute("data-v") === "1"; save(); render(); break;
+    case "p-ord": m.plan.ord = el.getAttribute("data-v"); save(); render(); break;
     case "p-pdf": makeConvPdf(m); break;
     case "m-pdf": makeMatchPdf(findMatch(el.getAttribute("data-mid"))); break;
     case "p-cancel":
@@ -3463,7 +3704,51 @@ document.addEventListener("click", function (ev) {
       var again = document.getElementById("r-new"); if (again) again.focus();
       break;
     }
-    case "r-del": rosterList().splice(+el.getAttribute("data-i"), 1); save(); render(); break;
+    case "r-del": {
+      var rd = el.getAttribute("data-v");
+      if (ui.rTab === "mine") removePlayer(rd);
+      else { var rl2 = rosterList(), ri = rl2.indexOf(rd); if (ri >= 0) rl2.splice(ri, 1); }
+      ui.rEdit = null; ui.pe = null; save(); render(); break;
+    }
+    case "r-edit": { var re = el.getAttribute("data-v"); ui.rEdit = ui.rEdit === re ? null : re; ui.pe = null; render(); break; }
+    case "pe-tag": if (ui.rEdit) { toggleTag(ui.rEdit, el.getAttribute("data-v")); save(); render(); } break;
+    case "pe-save": {
+      var old = ui.rEdit, pn = (document.getElementById("pe-num").value || "").replace(/\D/g, "").slice(0, 3), pnm = (document.getElementById("pe-name").value || "").trim().replace(/\s+/g, " ");
+      if (!old) break;
+      if (!pnm) { toast("Scrivi cognome e nome"); break; }
+      var nn = (pn ? pn + " " : "") + pnm;
+      if (nn !== old && S.settings.roster.indexOf(nn) >= 0) { toast("C'è già un giocatore con questo nome", 3000); break; }
+      if (nn !== old) renamePlayer(old, nn);
+      ui.rEdit = null; ui.pe = null; save(); render(); toast("Salvato"); break;
+    }
+    case "ord-set": S.settings.order = el.getAttribute("data-v") === "num" ? "num" : "az"; save(); render(); break;
+    case "tag-f": { var tk = el.getAttribute("data-k"), tv = el.getAttribute("data-v"); ui.tagF = ui.tagF || {}; ui.tagF[tk] = ui.tagF[tk] === tv ? "" : tv; render(); break; }
+    case "tg-open": go("roster", { sec: "role", id: el.getAttribute("data-v") }); break;
+    case "tg-toggle": toggleTag(el.getAttribute("data-v"), el.getAttribute("data-k")); save(); render(); break;
+    case "tg-add": {
+      var tgi = document.getElementById("tg-new"), tgn = (tgi.value || "").trim().slice(0, 30);
+      if (!tgn) { tgi.focus(); break; }
+      if (tagIdByName(tgn, false)) { toast("Esiste già un ruolo con questo nome", 3000); break; }
+      tagIdByName(tgn, true); save(); render(); break;
+    }
+    case "tg-reset": ROLE_DEF.forEach(function (r) { if (!tagById(r[0])) roleTags().push({ id: r[0], name: "" }); }); save(); render(); break;
+    case "tg-del": {
+      var tid = el.getAttribute("data-v"), tt = tagById(tid);
+      if (!tt) break;
+      var tcount = S.settings.roster.filter(function (x) { return hasTag(x, tid); }).length;
+      ask(L("Eliminare il ruolo «" + tagName(tt) + "»?", "Delete the role «" + tagName(tt) + "»?"),
+        L("Viene tolto anche ai giocatori che lo hanno" + (tcount ? " (" + tcount + " in questa squadra)" : "") + ". I giocatori restano nella rosa.", "It is also removed from the players who have it" + (tcount ? " (" + tcount + " in this team)" : "") + ". The players stay in the squad."),
+        "Elimina", function () {
+          S.settings.roleTags = roleTags().filter(function (x) { return x.id !== tid; });
+          [S.settings].concat(S.teams).forEach(function (o) {
+            if (!o.ptags) return;
+            Object.keys(o.ptags).forEach(function (n) { o.ptags[n] = o.ptags[n].filter(function (x) { return x !== tid; }); if (!o.ptags[n].length) delete o.ptags[n]; });
+          });
+          if (ui.tagF) Object.keys(ui.tagF).forEach(function (k) { if (ui.tagF[k] === tid) ui.tagF[k] = ""; });
+          save(); render(); toast("Ruolo eliminato");
+        }, true);
+      break;
+    }
     // Svuota la rosa: tutti i giocatori, e con loro la formazione salvata (e quella della partita in preparazione)
     case "r-clear": {
       if (ui.rTab === "mine" && m && m.status !== "planned") { toast("Prima chiudi la partita", 3000); break; }
@@ -3472,7 +3757,7 @@ document.addEventListener("click", function (ev) {
         : "Tolgo tutti i " + rl.length + " giocatori di questa squadra avversaria.", "Svuota la rosa", function () {
         if (ui.rTab === "mine") {
           S.settings.roster.slice().forEach(staffRemove);
-          S.settings.lineupSlots = null; S.settings.lineupBench = [];
+          S.settings.lineupSlots = null; S.settings.lineupBench = []; S.settings.ptags = {};
         } else rl.length = 0;
         save(); render(); toast("Rosa svuotata");
       }, true);
@@ -3577,6 +3862,7 @@ document.addEventListener("click", function (ev) {
 
     case "c-yes": { var fn = ui.confirm.fn; ui.confirm = null; renderLayer(); fn(); break; }
     case "c-no": ui.confirm = null; renderLayer(); break;
+    case "c-alt": { var af = ui.confirm.altFn; ui.confirm = null; renderLayer(); af(); break; }
 
     case "copy": copyText(resultText(findMatch(ui.id)), "Risultato copiato"); break;
     case "share": shareText(resultText(findMatch(ui.id)), "Condividi il risultato"); break;
@@ -3594,7 +3880,7 @@ document.addEventListener("click", function (ev) {
       ui.luSlot = null;
       if (ui.luNext) { var nx = ui.luNext; ui.luNext = null; go("plan", { step: nx }); } else back();
       break;
-    case "lu-size": case "lu-mod": case "lu-slot": case "lu-pick": case "lu-add": case "lu-clear": case "lu-bench": case "lu-many":
+    case "lu-size": case "lu-mod": case "lu-slot": case "lu-pick": case "lu-add": case "lu-clear": case "lu-bench": case "lu-many": case "lu-custom":
       lineupAction(a, el); break;
     case "del-match":
       ask("Eliminare la partita?", "Il risultato e la cronaca vengono cancellati da questo telefono.", "Elimina", function () {
@@ -3610,7 +3896,12 @@ document.addEventListener("input", function (ev) {
   if (id === "lu-q") { ui.luQ = ev.target.value; filterChips("lu", ev.target.value); }
   if (id === "wz-q") { ui.wzQ = ev.target.value; filterChips("wz", ev.target.value); }
   if (id === "q-opp" && form) form.opp = ev.target.value;
-  if (/^p-f-/.test(id) && S.match && S.match.plan) { S.match.plan[id.slice(4)] = ev.target.value; save(); }
+  if (/^p-f-/.test(id) && S.match && S.match.plan) {
+    S.match.plan[id.slice(4)] = ev.target.value; save();
+    // testi del foglio: l'anteprima si aggiorna mentre si scrive
+    if (/^p-f-(titolo|etichetta|categoria)$/.test(id)) { var sw = document.getElementById("sheetwrap"); if (sw) { sw.innerHTML = trHTML(a4HTML(convData(S.match))); fitSheet(); } }
+  }
+  if (id === "pe-num" || id === "pe-name") ui.pe = { of: ui.rEdit, num: document.getElementById("pe-num").value, name: document.getElementById("pe-name").value };
   if (/^c-/.test(id) && id !== "c-logo-file" && !/^col-/.test(id)) { var cs = {}; cs[id.slice(2)] = ev.target.value; S.settings.conv = Object.assign({}, S.settings.conv, cs); save(); }
 });
 // Invio: se la ricerca trova un solo nome lo sceglie. Un nome nuovo si aggiunge solo col pulsante.
@@ -3621,6 +3912,12 @@ function enterPick(key) {
 }
 document.addEventListener("change", function (ev) {
   if (ev.target.id === "r-team") { S.settings.team = ev.target.value.trim(); save(); }
+  if (/^tg-/.test(ev.target.id) && ev.target.id !== "tg-new") {
+    // nome di un ruolo: vuoto = resta com'era; uguale al nome predefinito = torna predefinito (tradotto)
+    var tgt = tagById(ev.target.id.slice(3)), tval = ev.target.value.trim().slice(0, 30);
+    if (tgt && tval) { tgt.name = tval === tagName({ id: tgt.id, name: "" }) ? "" : tval; save(); }
+    render();
+  }
   if (/^[co]-logo-file$/.test(ev.target.id) && ev.target.files && ev.target.files[0]) { loadLogo(ev.target.files[0], ev.target.id.charAt(0)); ev.target.value = ""; }
   var cm = /^col-([co])-(primary|secondary)$/.exec(ev.target.id);
   if (cm) { var cc2 = {}; cc2[cm[2]] = ev.target.value.toUpperCase(); setTeamInfo(cm[1], cc2); }
@@ -3653,6 +3950,9 @@ document.addEventListener("keydown", function (ev) {
   if (id === "wz-q" && ev.target.value.trim()) { ev.preventDefault(); enterPick("wz"); }
   if (id === "r-oppname") { ev.preventDefault(); document.querySelector('[data-a="r-oppnew"]').click(); }
   if (id === "lu-new") { ev.preventDefault(); document.querySelector('[data-a="lu-many"]').click(); }
+  if (id === "lu-custom") { ev.preventDefault(); document.querySelector('[data-a="lu-custom"]').click(); }
+  if (id === "tg-new") { ev.preventDefault(); document.querySelector('[data-a="tg-add"]').click(); }
+  if (id === "pe-name" || id === "pe-num") { ev.preventDefault(); document.querySelector('[data-a="pe-save"]').click(); }
   if (id === "r-team" || id === "ev-minute") ev.target.blur();
 });
 
