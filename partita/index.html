@@ -359,6 +359,10 @@ textarea.field { padding: 10px 12px; min-height: 76px; font: 16px/1.35 var(--fon
 .ev .side.r { flex-direction: row-reverse; text-align: right; }
 .ev .who { font-weight: 600; overflow-wrap: break-word; min-width: 0; }
 .ev .who small { display: block; font-weight: 500; color: var(--muted); font-size: 13px; }
+.ev.evnote { grid-template-columns: 64px 1fr; background: rgba(242,194,0,.08); }
+.ev.evnote .min { order: -1; }
+.notesvg { width: 24px; height: 24px; display: block; }
+.tile .ti .notesvg { width: 44px; height: 44px; }
 .ev .min { font-family: var(--font-display); font-weight: 700; font-size: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .ico { flex: none; width: 22px; height: 22px; display: grid; place-items: center; }
 .ico svg { width: 22px; height: 22px; }
@@ -620,7 +624,14 @@ var EN = {
   "Togli una squadra": "Remove a team", "Si cancellano la sua rosa e i suoi dati della società; le partite giocate restano.": "Its squad and club details are deleted; matches played stay.",
   "La squadra, la sua rosa e i suoi dati della società vengono cancellati da questo telefono.": "The team, its squad and club details are deleted from this phone.",
   "Segui anche un'altra squadra o un altro campionato": "Follow another team or another league too",
-  "Elimina la squadra": "Delete the team", "Svuota la rosa": "Clear the squad", "Svuotare la rosa?": "Clear the squad?", "Rosa svuotata": "Squad cleared",
+  "Elimina la squadra": "Delete the team",
+  // note al minuto
+  "Nota": "Note", "ore": "at", "Segna il minuto per ritrovarlo nel video": "Mark the minute to find it in the video", "Per ritrovare un momento nel video": "To find a moment in the video",
+  "Note per il video": "Notes for the video", "Condividi le note": "Share the notes",
+  "Minuto di gioco e ora del telefono: con l'ora di inizio del video trovi subito il momento.": "Match minute and phone time: with the time the video started you find the moment straight away.",
+  "Presa alle": "Taken at", "(ora del telefono): ti serve per trovarla nel video.": "(phone time): use it to find it in the video.",
+  "Da rivedere": "To review", "Occasione": "Chance", "Bella azione": "Good move", "Errore": "Mistake", "Fallo": "Foul", "Calcio piazzato": "Set piece", "Fuorigioco": "Offside", "Parata": "Save",
+  "Cosa è successo? Es. occasione di Rossi, da rivedere": "What happened? e.g. chance for Smith, to review", "Nessuna squadra": "No team", "Svuota la rosa": "Clear the squad", "Svuotare la rosa?": "Clear the squad?", "Rosa svuotata": "Squad cleared",
   "Prima chiudi la partita": "First close the match",
   "Tocca cosa mandare e scegli a chi. La formazione porta con sé la rosa: chi la riceve non deve caricare niente prima, la sua rosa diventa uguale alla tua. Prima di confermare vede un riepilogo e può anche solo aggiungere i nuovi.":
     "Tap what to send and choose who to. The lineup carries the squad with it: whoever receives it doesn't need to load anything first, their squad becomes the same as yours. Before confirming they see a summary and can also just add the new players.",
@@ -1144,6 +1155,9 @@ function addEvent(type, team, m) {
   if (m.seq == null) m.seq = m.events.length;
   var e = { id: uid(), n: ++m.seq, type: type, team: team, period: ended ? 1 : m.period, sec: ended ? 0 : periodSec(m), player: "", kind: type === "goal" ? "azione" : "" };
   if (type === "sub") { e.on = ""; e.off = ""; }
+  // Nota: un segnaposto al minuto di gioco per ritrovare il momento nella registrazione della partita.
+  // Oltre al minuto tiene l'ora esatta del telefono, che si confronta con l'ora del video.
+  if (type === "note") { e.text = ""; e.at = ended ? null : Date.now(); }
   m.events.push(e);
   save();
   ui.sheet = { mid: m.id, eid: e.id, fresh: true };
@@ -1428,6 +1442,7 @@ function teamLineupHTML(m, t) {
 }
 // Giocatore e, sotto, tipo di evento con la maglietta e il nome della squadra.
 function recentWho(m, e) {
+  if (e.type === "note") return evText(m, e).replace(/^<span class="who">|<\/span>$/g, "");
   var h = evText(m, e).replace(/^<span class="who">|<\/span>$/g, ""), team = kitIco(m, e.team) + esc(teamName(m, e.team));
   return /<\/small>$/.test(h) ? h.replace(/<\/small>$/, "<span> · </span>" + team + "</small>") : h + "<small>" + team + "</small>";
 }
@@ -1467,6 +1482,12 @@ function cardsOf(m, kind) {
     return e.type === "red" || secondYellow(m, e);
   }).map(function (e) {
     return (e.player || T("Giocatore non indicato")) + " (" + teamName(m, e.team) + ") " + minuteLabel(m, e.period, e.sec) + (secondYellow(m, e) ? L(" doppia amm.", " 2nd yellow") : "");
+  });
+}
+// Note, es. "23′ · ore 15:32:10 · Occasione Rossi"
+function notesOf(m) {
+  return sorted(m).filter(function (e) { return e.type === "note"; }).map(function (e) {
+    return minuteLabel(m, e.period, e.sec) + (e.at ? " · " + T("ore") + " " + clockOf(e) : "") + (e.team ? " · " + teamName(m, e.team) : "") + " · " + noteText(e);
   });
 }
 // Cambi, es. "Aurora 55′: entra Bianchi, esce Rossi"
@@ -1527,7 +1548,7 @@ function snap(m) {
     }),
     K: ["home", "away"].map(function (t) { return kitFor(m, t); }),
     sd: m.started ? 1 : 0, p: m.acc + (m.run ? Date.now() - m.run : 0), r: m.run ? 1 : 0, t: Date.now(), d: m.date,
-    e: sorted(m).map(function (e) {
+    e: sorted(m).filter(function (e) { return e.type !== "note"; }).map(function (e) {
       // nel cambio chi esce va in [4] e chi entra in [6]
       if (e.type === "sub") return ["s", e.team === "home" ? 0 : 1, e.period, e.sec, e.off || "", "", e.on || ""];
       return [e.type[0], e.team === "home" ? 0 : 1, e.period, e.sec, e.player || "", e.kind === "rigore" ? "r" : e.kind === "autogol" ? "o" : ""];
@@ -1943,13 +1964,19 @@ function subSVG() {
   return '<svg class="subsvg" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<path class="up" d="M8 20V5M3.5 9.5L8 5l4.5 4.5"/><path class="down" d="M16 4v15M11.5 14.5L16 19l4.5-4.5"/></svg>';
 }
+function noteSVG() { return '<svg class="notesvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6 4h12l-3 4 3 4H6z" fill="#f2c200" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>'; }
+// Ora del telefono quando è stata presa la nota (es. 15:32:10), per cercarla nel video.
+function clockOf(e) { return e.at ? new Date(e.at).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : ""; }
+function noteText(e) { return e.text || T("Nota"); }
 function evIcon(m, e) {
+  if (e.type === "note") return '<span class="ico">' + noteSVG() + "</span>";
   if (e.type === "sub") return '<span class="ico">' + subSVG() + "</span>";
   if (e.type === "goal") return '<span class="ico">' + ballSVG("inline") + "</span>";
   if (e.type === "red") return '<span class="ico"><i class="card r"></i></span>';
   return '<span class="ico"><i class="card ' + (secondYellow(m, e) ? "yr" : "y") + '"></i></span>';
 }
 function evText(m, e) {
+  if (e.type === "note") return '<span class="who">' + esc(noteText(e)) + "<small>" + T("Nota") + (e.team ? " · " + esc(teamName(m, e.team)) : "") + (e.at ? " · " + T("ore") + " " + clockOf(e) : "") + "</small></span>";
   if (e.type === "sub") {
     if (!e.on && !e.off) return '<span class="who">Cambio<small>giocatori non indicati</small></span>';
     return '<span class="who"><span class="on">' + esc(e.on || "non indicato") + '</span><span class="off">' + esc(e.off || "non indicato") + "</span></span>";
@@ -2873,6 +2900,10 @@ function timeline(m) {
       cur = e.period;
       if (m.periods > 1) h += '<div class="tl-period"><span>' + periodName(cur, m.periods) + "</span></div>";
     }
+    if (e.type === "note") {
+      h += '<button class="ev evnote" data-a="edit" data-mid="' + m.id + '" data-id="' + e.id + '"><span class="min">' + minuteLabel(m, e.period, e.sec) + '</span><span class="side">' + evIcon(m, e) + evText(m, e) + "</span></button>";
+      return;
+    }
     var side = '<span class="side' + (e.team === "away" ? " r" : "") + '">' + evIcon(m, e) + evText(m, e) + "</span>";
     h += '<button class="ev" data-a="edit" data-mid="' + m.id + '" data-id="' + e.id + '">' +
       (e.team === "home" ? side : "<span></span>") +
@@ -2890,18 +2921,23 @@ function cronacaHTML(m) {
     return list.length ? "<h2>" + title + '</h2><div class="list">' + list.map(function (s) { return '<div class="item"><span class="ico">' + icon + '</span><span class="grow">' + esc(s) + "</span></div>"; }).join("") + "</div>" : "";
   };
   if (y.length || r.length || subs.length) h += '<section class="panel">' + block("Ammoniti", y, '<i class="card y"></i>') + block("Espulsi", r, '<i class="card r"></i>') + block("Cambi", subs, subSVG()) + "</section>";
+  var notes = notesOf(m);
+  if (notes.length) h += '<section class="panel"><h2>Note per il video</h2><div class="list">' + notes.map(function (s) { return '<div class="item"><span class="ico">' + noteSVG() + '</span><span class="grow">' + esc(s) + "</span></div>"; }).join("") +
+    '</div><div class="note">Minuto di gioco e ora del telefono: con l\'ora di inizio del video trovi subito il momento.</div><button class="btn ghost block" data-a="notes-share" data-mid="' + m.id + '">Condividi le note</button></section>';
   if (m.status === "ended") h += '<button class="btn ghost block" data-a="s-go" data-v="fix">Aggiungi un evento dimenticato</button>';
   return h + '<button class="btn primary big block" data-a="m-pdf" data-mid="' + m.id + '">Crea e condividi il PDF</button>';
 }
 
 /* ---------- PDF della partita: risultato, cronaca minuto per minuto, formazioni ---------- */
 function evLabel(m, e) {
+  if (e.type === "note") return T("Nota");
   if (e.type === "goal") return T(e.kind === "rigore" ? "Gol su rigore" : e.kind === "autogol" ? "Autogol" : "Gol");
   if (e.type === "sub") return T("Cambio");
   if (e.type === "red") return T("Espulsione");
   return T(secondYellow(m, e) ? "Espulsione (2a amm.)" : "Ammonizione");
 }
 function evDetail(e) {
+  if (e.type === "note") return (e.at ? clockOf(e) + " - " : "") + noteText(e);
   if (e.type === "sub") return L("Entra ", "On ") + (e.on || "?") + L(", esce ", ", off ") + (e.off || "?");
   return e.player || "-";
 }
@@ -2978,7 +3014,7 @@ function buildMatchPdf(m) {
       set("bold", 9, GREEN); T(periodName(cur, m.periods).toUpperCase(), L0 + 2, y + 4.2); y += 6;
     }
     set("normal", 9.5, INK);
-    var tl = lines(teamName(m, e.team), 46), dl = lines(evDetail(e), R - cols[3] - 4), h = Math.max(tl.length, dl.length) * 4.4 + 2.6;
+    var tl = lines(e.type === "note" && !e.team ? "-" : teamName(m, e.team), 46), dl = lines(evDetail(e), R - cols[3] - 4), h = Math.max(tl.length, dl.length) * 4.4 + 2.6;
     if (need(h)) head();
     if (zebra) { doc.setFillColor(244, 247, 245); doc.rect(L0, y, R - L0, h, "F"); }
     zebra = !zebra;
@@ -3178,7 +3214,8 @@ function vLive() {
     tile("hub", ic("formation"), "Formazione", "", ' data-v="lineup"') +
     tile("hub", ic("ball"), "Gol", "", ' data-v="goal"', !can) +
     tile("hub", ic("yellow"), "Cartellini", "Ammonizioni ed espulsioni", ' data-v="card"', !can) +
-    tile("hub", ic("sub"), "Sostituzioni", "", ' data-v="sub"', !can) + "</div>";
+    tile("hub", ic("sub"), "Sostituzioni", "", ' data-v="sub"', !can) +
+    tile("hub", noteSVG(), "Nota", "Segna il minuto per ritrovarlo nel video", ' data-v="note"', !can) + "</div>";
   h += '<div class="tiles small">' + tile("hub", ic("list"), "Cronaca", "", ' data-v="cronaca"') +
     tile("hub", ic("live"), "Diretta", "", ' data-v="diretta"') + tile("hub", ic("clock"), "Cronometro", "", ' data-v="tempo"') + "</div>";
   return h;
@@ -3237,7 +3274,8 @@ function vSummary() {
       '<div class="tiles compact">' + tile("past-add", ic("ball"), "Gol", "", ' data-c="goal" data-t="' + t + '"') +
       tile("past-add", ic("yellow"), "Ammonizione", "", ' data-c="yellow" data-t="' + t + '"') +
       tile("past-add", ic("red"), "Espulsione", "", ' data-c="red" data-t="' + t + '"') +
-      tile("past-add", ic("sub"), "Cambio", "", ' data-c="sub" data-t="' + t + '"') + "</div>" +
+      tile("past-add", ic("sub"), "Cambio", "", ' data-c="sub" data-t="' + t + '"') +
+      tile("past-add", noteSVG(), "Nota", "Per ritrovare un momento nel video", ' data-c="note" data-t="' + t + '"') + "</div>" +
       '<div class="note">Per togliere o spostare un evento sull’altra squadra, aprilo dalla Cronaca.</div>';
   }
   var sh = scorersOf(m, "home"), sa = scorersOf(m, "away");
@@ -3343,7 +3381,25 @@ function filterAll() {
     filterChips(box.getAttribute("data-picker"), inp ? inp.value : "");
   });
 }
+var NOTE_TAGS = ["Da rivedere", "Occasione", "Bella azione", "Errore", "Fallo", "Calcio piazzato", "Fuorigioco", "Parata"];
+function noteSheetHTML(m, e) {
+  var h = '<div class="scrim" data-a="sheet-close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(T("Nota")) + '"><div class="grab"></div>' +
+    '<div class="sh-head"><span class="ico" style="width:32px;height:32px">' + noteSVG() + "</span><h3>" + T("Nota") + '</h3><span class="bigmin">' + minuteLabel(m, e.period, e.sec) + "</span></div>";
+  if (e.at) h += '<div class="note">' + T("Presa alle") + " <b>" + clockOf(e) + "</b> " + T("(ora del telefono): ti serve per trovarla nel video.") + "</div>";
+  h += '<div class="chips">' + NOTE_TAGS.map(function (t) {
+    return '<button class="chip" data-a="note-tag" data-v="' + esc(T(t)) + '" aria-pressed="' + (String(e.text || "").indexOf(T(t)) >= 0) + '">' + T(t) + "</button>";
+  }).join("") + "</div>";
+  h += '<textarea class="textout" id="ev-note" style="min-height:90px" placeholder="' + esc(T("Cosa è successo? Es. occasione di Rossi, da rivedere")) + '">' + esc(e.text || "") + "</textarea>";
+  h += '<div class="seg"><button data-a="note-team" data-v="" aria-pressed="' + !e.team + '">' + T("Nessuna squadra") + "</button>" +
+    ["home", "away"].map(function (t) { return '<button data-a="note-team" data-v="' + t + '" aria-pressed="' + (e.team === t) + '">' + esc(teamName(m, t)) + "</button>"; }).join("") + "</div>";
+  h += '<div class="row" style="justify-content:space-between"><label class="muted small" for="ev-minute">Minuto</label><div class="stepper">' +
+    '<button data-a="ev-min" data-d="-60" aria-label="Un minuto prima">−</button>' +
+    '<input type="text" id="ev-minute" class="v tabnum minute" inputmode="numeric" autocomplete="off" value="' + minuteLabel(m, e.period, e.sec).replace("\u2032", "") + '" aria-label="Minuto, es. 38 o 45+2">' +
+    '<button data-a="ev-min" data-d="60" aria-label="Un minuto dopo">+</button></div></div>';
+  return h + '<div class="sh-foot"><button class="btn danger" data-a="ev-del">Elimina</button><button class="btn primary" data-a="sheet-close">' + (ui.sheet.fresh ? "Fatto" : "Salva") + "</button></div></div>";
+}
 function sheetHTML(m, e) {
+  if (e.type === "note") return noteSheetHTML(m, e);
   var pt = playerTeam(e), names = playersOf(m, pt);
   var title = e.type === "goal" ? "Gol " + teamName(m, e.team) : e.type === "red" ? "Espulsione" : e.type === "sub" ? "Cambio" : "Ammonizione";
   var icon = e.type === "goal" ? '<span class="ico" style="width:32px;height:32px">' + ballSVG("inline") + "</span>"
@@ -3610,6 +3666,7 @@ document.addEventListener("click", function (ev) {
     case "hub": {
       var hv = el.getAttribute("data-v");
       if (/^(goal|card|sub)$/.test(hv)) { unlockAudio(); startWizard(hv); break; }
+      if (hv === "note") { addEvent("note", "", m); break; }
       go("live", hv === "lineup" ? { sec: "team", act: hv } : { sec: hv }); break;
     }
     case "wz-team": wzTeam(el.getAttribute("data-t")); break;
@@ -3859,6 +3916,14 @@ document.addEventListener("click", function (ev) {
       ui.sheet = null; save(); render(); toast("Evento eliminato"); break;
     }
     case "sheet-close": ui.sheet = null; render(); break;
+    case "note-tag": {
+      var nt = el.getAttribute("data-v"), cur = String(se.text || "").trim();
+      if (cur.indexOf(nt) >= 0) se.text = cur.replace(nt, "").replace(/\s*·\s*·\s*/g, " · ").replace(/^\s*·\s*|\s*·\s*$/g, "").trim();
+      else se.text = cur ? cur + " · " + nt : nt;
+      save(); renderLayer(); break;
+    }
+    case "note-team": se.team = el.getAttribute("data-v"); save(); renderLayer(); break;
+    case "notes-share": { var nm = findMatch(el.getAttribute("data-mid")); shareText(nm.home + " - " + nm.away + " · " + dateLabel(nm.date) + "\n" + T("Note per il video") + ":\n" + notesOf(nm).join("\n"), T("Note per il video")); break; }
 
     case "c-yes": { var fn = ui.confirm.fn; ui.confirm = null; renderLayer(); fn(); break; }
     case "c-no": ui.confirm = null; renderLayer(); break;
@@ -3895,6 +3960,10 @@ document.addEventListener("input", function (ev) {
   if (/^new-/.test(id)) { ui.newPlayer[id.slice(4)] = ev.target.value; filterChips(id.slice(4), ev.target.value); }
   if (id === "lu-q") { ui.luQ = ev.target.value; filterChips("lu", ev.target.value); }
   if (id === "wz-q") { ui.wzQ = ev.target.value; filterChips("wz", ev.target.value); }
+  if (id === "ev-note" && ui.sheet) {
+    var nm2 = findMatch(ui.sheet.mid), ne = nm2 && nm2.events.filter(function (x) { return x.id === ui.sheet.eid; })[0];
+    if (ne) { ne.text = ev.target.value.slice(0, 300); store(); }
+  }
   if (id === "q-opp" && form) form.opp = ev.target.value;
   if (/^p-f-/.test(id) && S.match && S.match.plan) {
     S.match.plan[id.slice(4)] = ev.target.value; save();
@@ -3940,6 +4009,10 @@ document.addEventListener("change", function (ev) {
     var mm = findMatch(ui.sheet.mid), ee = mm && mm.events.filter(function (x) { return x.id === ui.sheet.eid; })[0];
     if (ee && setMinute(mm, ee, ev.target.value)) { save(); render(); } else toast("Scrivi il minuto, es. 38 o 45+2");
   }
+});
+// Nella nota si scrive sempre in fondo, dopo le etichette già toccate.
+document.addEventListener("focusin", function (ev) {
+  if (ev.target.id === "ev-note") { var n = ev.target.value.length; setTimeout(function () { try { ev.target.setSelectionRange(n, n); } catch (e) {} }, 0); }
 });
 document.addEventListener("keydown", function (ev) {
   if (ev.key !== "Enter") return;
