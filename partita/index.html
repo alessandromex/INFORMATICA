@@ -708,6 +708,13 @@ var EN = {
   "Saluto finale": "Closing line", "Es. Forza ragazzi": "e.g. Come on, team!", "Le modifiche si salvano da sole.": "Changes are saved automatically.",
   // rose
   "Le tue rose in un file": "Your squads in a file", "Salvale sul dispositivo e caricale più tardi, anche su un altro telefono o sul PC.": "Save them on the device and load them later, even on another phone or a computer.",
+  "Copia completa dei dati": "Full data backup", "Salva una copia di tutto": "Save a copy of everything",
+  "Squadre, rose, società e partite giocate in un unico file": "Teams, squads, club and matches played in a single file",
+  "Ripristina da una copia": "Restore from a backup", "Sostituisce tutti i dati di questa app": "Replaces all data in this app",
+  "Consigliata ogni tanto: se cambi telefono o perdi questo, ritrovi tutto.": "Worth doing now and then: if you change or lose this phone, you get everything back.",
+  "Ripristinare la copia?": "Restore this backup?", "Ripristina": "Restore",
+  "Questo file non è una copia completa di MisterBook": "This file is not a full MisterBook backup",
+  "Copia ripristinata": "Backup restored", "Salva la copia completa": "Save the full backup",
   "Salva tutte le rose": "Save all squads", "La tua squadra e tutti gli avversari": "Your team and all opponents", "Carica rose da file": "Load squads from a file",
   "I nomi già presenti non si duplicano": "Names already there are not duplicated",
   "Per una sola squadra usa Salva su file nella sua rosa. Un file di testo con un nome per riga va nella rosa aperta.": "For a single team use Save to file in its squad. A text file with one name per line goes into the open squad.",
@@ -1835,6 +1842,7 @@ function staffFile(text, fname) {
   }
   var d = null;
   try { d = JSON.parse(text); } catch (e) {}
+  if (d && d.tipo === "backup") { loadBackup(text); return 1; }
   if (d && (Array.isArray(d.rose) || Array.isArray(d.rosa) || Array.isArray(d.giocatori))) { loadRosters(text, fname || ""); return 1; }
   toast("Questo file non è di MisterBook", 3000);
   return 1;
@@ -2710,7 +2718,11 @@ function filePanel() {
     '<div class="tiles">' + tile("r-saveall", ic("folder"), "Salva tutte le rose", "La tua squadra e tutti gli avversari") +
     '<label class="tile" for="r-file"><span class="ti">' + ic("list") + '</span><span class="tlab">Carica rose da file<small>Sostituisce la rosa attuale (prima ti chiede di esportarla)</small></span><span class="chev">' + CHEV + "</span></label></div>" +
     '<input type="file" id="r-file" accept=".json,.txt,.csv,application/json,text/plain" hidden>' +
-    '<div class="note">Per una sola squadra usa Salva su file nella sua rosa. Un file di testo con un nome per riga va nella rosa aperta.</div>';
+    '<div class="note">Per una sola squadra usa Salva su file nella sua rosa. Un file di testo con un nome per riga va nella rosa aperta.</div>' +
+    '<p class="lead">Copia completa dei dati<small>Consigliata ogni tanto: se cambi telefono o perdi questo, ritrovi tutto.</small></p>' +
+    '<div class="tiles">' + tile("b-save", ic("folder"), "Salva una copia di tutto", "Squadre, rose, società e partite giocate in un unico file") +
+    '<label class="tile" for="b-file"><span class="ti">' + ic("list") + '</span><span class="tlab">Ripristina da una copia<small>Sostituisce tutti i dati di questa app</small></span><span class="chev">' + CHEV + "</span></label></div>" +
+    '<input type="file" id="b-file" accept=".json,application/json" hidden>';
 }
 function rosterEntries(all) {
   var mine = { squadra: S.settings.team || T("La mia squadra"), mia: true, giocatori: S.settings.roster.slice(), ruoli: ruoliOf(S.settings.roster) };
@@ -2756,6 +2768,30 @@ function saveRosters(all) {
   var entries = rosterEntries(all);
   var text = JSON.stringify({ app: "misterbook", tipo: "rose", salvato: new Date().toISOString(), rose: entries }, null, 2);
   saveFile(fileName(all ? L("MisterBook-Frizz rose ", "MisterBook-Frizz squads ") + new Date().toISOString().slice(0, 10) : L("Rosa ", "Squad ") + entries[0].squadra) + ".json", text);
+}
+// Copia completa: TUTTI i dati dell'app (squadre, rose, società, partita, storico, avversari,
+// impostazioni) in un unico file JSON. Il ripristino sostituisce tutto, dopo conferma.
+function saveBackup() {
+  store();
+  var text = JSON.stringify({ app: "misterbook-frizz", tipo: "backup", versione: 1, salvato: new Date().toISOString(), dati: S }, null, 2);
+  saveFile("MisterBook-Frizz-backup-" + new Date().toISOString().slice(0, 10) + ".json", text, null, T("Salva la copia completa"));
+}
+function loadBackup(text) {
+  var data = null;
+  try { data = JSON.parse(text); } catch (e) {}
+  var d = data && data.tipo === "backup" ? data.dati : null;
+  if (!d || typeof d !== "object" || !d.settings || typeof d.settings !== "object" ||
+      !Array.isArray(d.teams) || !Array.isArray(d.history)) { toast("Questo file non è una copia completa di MisterBook", 3500); return; }
+  var when = data.salvato ? String(data.salvato).slice(0, 10) : "";
+  ask(T("Ripristinare la copia?"),
+    L("La copia", "The backup") + (when ? " (" + when + ")" : "") + L(" contiene ", " contains ") + d.teams.length +
+    L(" squadre e ", " teams and ") + d.history.length + L(" partite giocate. Sostituisce tutti i dati di questa app: quelli di adesso si perdono.",
+      " matches played. It replaces all data in this app: what is here now will be lost."),
+    T("Ripristina"), function () {
+      try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { toast("Non è stato possibile salvare il file", 3500); return; }
+      S = load(); setLang(S.settings.lang || LANG); store();
+      reset("home"); toast("Copia ripristinata", 3000);
+    }, true);
 }
 // Carica un file: ogni rosa del file SOSTITUISCE quella che c'è (la mia, oppure l'avversario con lo stesso
 // nome); un file di testo va nella rosa aperta. Prima avvisa cosa si perde e propone di esportarlo.
@@ -3855,6 +3891,7 @@ document.addEventListener("click", function (ev) {
     }
     case "r-save": saveRosters(false); break;
     case "r-saveall": saveRosters(true); break;
+    case "b-save": saveBackup(); break;
 
     case "toggle":
       unlockAudio();
@@ -3998,6 +4035,13 @@ document.addEventListener("change", function (ev) {
     sr.onload = function () { staffFile(String(sr.result || ""), sf.name); };
     sr.onerror = function () { toast("Non riesco a leggere il file"); };
     sr.readAsText(sf);
+    ev.target.value = "";
+  }
+  if (ev.target.id === "b-file" && ev.target.files && ev.target.files[0]) {
+    var bf = ev.target.files[0], br = new FileReader();
+    br.onload = function () { loadBackup(String(br.result || "")); };
+    br.onerror = function () { toast("Non riesco a leggere il file"); };
+    br.readAsText(bf);
     ev.target.value = "";
   }
   if (ev.target.id === "r-file" && ev.target.files && ev.target.files[0]) {
