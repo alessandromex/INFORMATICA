@@ -4,7 +4,7 @@ android {
     namespace = "it.bordocampo.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "it.bordocampo.app"
+        applicationId "it.bordocampo.app.frizz"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Su GitHub Actions ogni build ha un numero più alto, così l'APK nuovo si installa sopra il vecchio.

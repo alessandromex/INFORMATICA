@@ -484,7 +484,9 @@ textarea.field { padding: 10px 12px; min-height: 76px; font: 16px/1.35 var(--fon
 "use strict";
 
 /* ---------- dati ---------- */
-var KEY = "bordocampo-v1";
+// Branch frizz: prefisso dati separato, così questa versione non tocca i dati della principale.
+// Riportando le modifiche su main, qui deve tornare "bordocampo-v1".
+var KEY = "frizz:bordocampo-v1";
 // Dati di ogni mia squadra (rosa, società, ultima formazione, durata delle partite): con più squadre
 // (es. due campionati) quella in uso è in S.settings e le altre aspettano in S.teams.
 var TEAM_FIELDS = ["team", "roster", "conv", "lineupMod", "lineupSlots", "lineupBench", "side", "periods", "minutes", "ptags"];
@@ -2753,7 +2755,7 @@ function downloadFile(name, text) {
 function saveRosters(all) {
   var entries = rosterEntries(all);
   var text = JSON.stringify({ app: "misterbook", tipo: "rose", salvato: new Date().toISOString(), rose: entries }, null, 2);
-  saveFile(fileName(all ? L("MisterBook rose ", "MisterBook squads ") + new Date().toISOString().slice(0, 10) : L("Rosa ", "Squad ") + entries[0].squadra) + ".json", text);
+  saveFile(fileName(all ? L("MisterBook-Frizz rose ", "MisterBook-Frizz squads ") + new Date().toISOString().slice(0, 10) : L("Rosa ", "Squad ") + entries[0].squadra) + ".json", text);
 }
 // Carica un file: ogni rosa del file SOSTITUISCE quella che c'è (la mia, oppure l'avversario con lo stesso
 // nome); un file di testo va nella rosa aperta. Prima avvisa cosa si perde e propone di esportarlo.
