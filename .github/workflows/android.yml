@@ -2,7 +2,7 @@ name: App Android
 
 on:
   push:
-    branches: [main]
+    branches: [main, frizz]
     paths: ["partita/**", "android-app/**", ".github/workflows/android.yml"]
   pull_request:
     paths: ["partita/**", "android-app/**", ".github/workflows/android.yml"]
@@ -55,17 +55,18 @@ jobs:
           BC_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           ./gradlew assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/MisterBook.apk"
+          if [ "$GITHUB_REF" = "refs/heads/frizz" ]; then cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/MisterBook-Frizz.apk"; else cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/MisterBook.apk"; fi
           # stesso APK anche col vecchio nome, per chi ha il link a Bordocampo.apk
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Bordocampo.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MisterBook-apk
-          path: MisterBook.apk
+          name: ${{ github.ref == 'refs/heads/frizz' && 'MisterBook-Frizz-apk' || 'MisterBook-apk' }}
+          path: ${{ github.ref == 'refs/heads/frizz' && 'MisterBook-Frizz.apk' || 'MisterBook.apk' }}
 
       - name: Pubblica la release
-        if: github.event_name != 'pull_request'
+        # La release (e il link latest) esiste solo da main: dal branch frizz solo l'artefatto di prova.
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-${{ github.run_number }}
