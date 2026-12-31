@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misterbook — L'app per allenatori e dirigenti</title>
+<meta name="description" content="Distinta, convocazione e formazione prima della partita. Gol, cartellini e cambi in diretta durante la gara. Iscriviti per l'anteprima e ricevi 90 giorni gratuiti.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #103d2a; color: #eaf5ee; line-height: 1.55; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 48px 22px 64px; }
+  .brand { text-align: center; margin-bottom: 8px; }
+  .brand h1 { color: #f5c55a; font-size: 2.4rem; letter-spacing: .04em; }
+  .brand p { color: #cfe8d8; font-size: 1.05rem; }
+  .hero { text-align: center; margin: 40px 0 8px; }
+  .hero h2 { font-size: 1.9rem; line-height: 1.25; }
+  .hero p { margin-top: 14px; color: #cfe8d8; font-size: 1.05rem; }
+  .cards { display: grid; gap: 12px; margin: 32px 0; }
+  .card { background: #f2f6f3; color: #103d2a; border-radius: 16px; padding: 18px 20px; }
+  .card b { display: block; font-size: 1.15rem; letter-spacing: .03em; }
+  .card span { color: #3d5a4a; }
+  .bonus { background: #f5c55a; color: #103d2a; border-radius: 16px; padding: 22px; text-align: center; margin: 32px 0; }
+  .bonus b { font-size: 1.35rem; display: block; margin-bottom: 6px; }
+  .form { background: #ffffff; color:#103d2a; border-radius: 16px; padding: 22px; }
+  .form label { display:block; font-weight:600; margin-bottom:16px; }
+  .form input[type=email], .form select { display:block; width:100%; margin-top:6px; padding:12px; font-size:1rem; border:1px solid #b9cec0; border-radius:10px; }
+  .form .check { font-weight:400; font-size:.92rem; }
+  .form button { width:100%; padding:14px; font-size:1.05rem; font-weight:700; color:#103d2a; background:#f5c55a; border:0; border-radius:12px; cursor:pointer; }
+  .note { text-align: center; color: #a9cbb6; font-size: .9rem; margin-top: 14px; }
+  .en { margin-top: 44px; border-top: 1px solid #2a5c42; padding-top: 24px; color: #cfe8d8; font-size: .95rem; }
+  .en b { color: #f5c55a; }
+  footer { text-align: center; color: #7fae92; font-size: .85rem; margin-top: 40px; }
+  footer a { color: #a9cbb6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <h1>MISTERBOOK</h1>
+    <p>L'app per allenatori e dirigenti ⚽</p>
+  </div>
+
+  <div class="hero">
+    <h2>Distinta su un foglio.<br>Convocazione in chat.<br>Formazione a memoria.</h2>
+    <p>C'è un modo più semplice. Misterbook riunisce distinta, convocazione e formazione prima della partita, e gol, cartellini e cambi in diretta durante la gara. Tutto in un unico posto, semplice anche per chi non è pratico di tecnologia.</p>
+  </div>
+
+  <div class="cards">
+    <div class="card"><b>PRIMA DELLA PARTITA</b><span>Distinta, convocazione e formazione preparate in pochi tocchi, senza fogli sparsi.</span></div>
+    <div class="card"><b>DURANTE LA PARTITA</b><span>Gol, cartellini e cambi registrati in diretta, senza perdere il filo della gara.</span></div>
+    <div class="card"><b>ANCHE PER I GENITORI</b><span>Chi è in tribuna può seguire e registrare la partita partendo dai nomi.</span></div>
+  </div>
+
+  <div class="bonus">
+    <b>Anteprima a gennaio. Data ufficiale presto.</b>
+    Chi si iscrive ora entra tra gli utenti fondatori e riceve <b style="display:inline;font-size:1em">90 giorni gratuiti</b> a funzionalità complete, invece dei 30 standard. Al termine potrai continuare a usare Misterbook in parte senza abbonamento, oppure abbonarti per mantenere tutto.
+  </div>
+
+  <div class="form" id="iscrizione">
+    <form action="https://formsubmit.co/misterbook@muse.ai" method="POST">
+      <input type="hidden" name="_subject" value="Nuova iscrizione anteprima Misterbook">
+      <input type="hidden" name="_template" value="table">
+      <input type="hidden" name="_captcha" value="false">
+      <input type="hidden" name="_next" value="https://alessandromex.github.io/INFORMATICA/anteprima/#grazie">
+      <input type="text" name="_honey" style="display:none">
+      <label>La tua email<input type="email" name="email" required placeholder="nome@esempio.it"></label>
+      <label>Sei allenatore, dirigente o genitore?
+        <select name="ruolo">
+          <option value="">Preferisco non dirlo</option>
+          <option>Allenatore</option>
+          <option>Dirigente</option>
+          <option>Genitore o tifoso</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="consenso" value="si" required> Acconsento a ricevere l'avviso di lancio di Misterbook e il bonus di 90 giorni gratuiti. Ho letto la <a href="privacy.html">privacy policy</a>.</label>
+      <button type="submit">Voglio i 90 giorni gratuiti</button>
+    </form>
+    <p id="grazie" style="display:none;color:#103d2a;text-align:center;padding:14px"><b>Fatto! Sei tra gli utenti fondatori.</b><br>Ti scriviamo appena Misterbook è pronta.</p>
+  </div>
+  <p class="note">Niente spam: solo l'avviso di lancio e il tuo bonus. Puoi cancellarti in qualsiasi momento.</p>
+
+  <div class="en">
+    <b>🇬🇧 Misterbook</b> is the app for youth and amateur football coaches and team managers: team sheet, call-ups and lineup before the match, goals, cards and substitutions live during it. Preview in January, official launch date soon. Sign up now as a founding user and get <b>90 free days</b> with every feature, instead of the standard 30.
+  </div>
+
+  <footer>
+    Misterbook · <a href="https://www.instagram.com/misterbook.app/">@misterbook.app</a><br>
+<a href="privacy.html">Privacy policy</a> · <a href="mailto:misterbook@muse.ai">misterbook@muse.ai</a>
+  </footer>
+</div>
+<script>if(location.hash==="#grazie"){document.querySelector("#iscrizione form").style.display="none";document.getElementById("grazie").style.display="block";}</script>
+</body>
+</html>
